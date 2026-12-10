@@ -69,3 +69,29 @@ notifications.
   reset).
 - If a notification send fails (e.g. network hiccup), it retries on the next
   minute instead of being lost.
+
+## Data compatibility (JSON import)
+
+Import accepts old and new shapes, so a backup from any earlier version still
+lands in the right boxes:
+
+- an array of blocks, or an object with `blocks` / `data` / `schedule` / `items`
+- day as `3`, `"3"`, `"Wednesday"`, `"Wed"` or 1-7 numbering (auto-detected)
+- time as `300`, `"300"`, `"05:00"`, `"5:00"`, `"5:00 AM"`, `"17:30"`
+- category as a key (`spiritual`) or a display name (`"Spiritual Depth"`)
+- a block with **no** category at all is matched against the weekly template by
+  day + start time, then by title, so it gets its proper colour back
+- `history` from an older export is merged and its colours normalised too
+
+## 🧩 Repair button
+
+Sits next to "New Week". It fixes blocks that lost their colour and restores
+days that are empty or short of blocks compared to the weekly template
+(it asks first before adding blocks back to a partial day).
+
+## Recovering your old progress
+
+The old deployment (life-everything-hub.vercel.app) is a different web address,
+so its browser storage does not follow you to the new link. To bring the old
+days over: open the old site, Export JSON, then Import JSON on the new one.
+History merges in and past days appear in 📅 as they were.

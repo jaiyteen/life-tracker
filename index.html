@@ -218,7 +218,7 @@ textarea{width:100%;height:260px;font:12px/1.4 ui-monospace,Menlo,monospace;back
  <div class="panel-hd">
   <span>End-of-week summary</span>
   <div style="display:flex;gap:6px">
-   <button type="button" id="bnewWeek" style="font-size:12px;padding:4px 9px">New Week</button>
+   <button type="button" id="bnewWeek" style="font-size:12px;padding:4px 9px">New Week</button><button type="button" id="bfix" title="Restore missing days and fix any block colours" style="font-size:12px;padding:4px 9px">🧩 Repair</button>
    <button type="button" id="bcsvWeek" style="font-size:12px;padding:4px 9px">⬇ Download Week CSV</button>
   </div>
  </div>
@@ -288,6 +288,218 @@ function dateKeyFromDate(dt){
 }
 function todayKeyWAT(){return dateKeyFromDate(lagosNow())}
 
+
+// ================= compatibility & repair layer =================
+// Any block that arrives from an old JSON, an old app version or another device is
+// translated into the current shape. Unknown categories are recovered by matching
+// the block against the weekly template by (day + start time), then by name.
+const DAYW={sun:0,sunday:0,mon:1,monday:1,tue:2,tues:2,tuesday:2,wed:3,weds:3,wednesday:3,thu:4,thur:4,thurs:4,thursday:4,fri:5,friday:5,sat:6,saturday:6};
+const normText=v=>String(v==null?"":v).toLowerCase().replace(/[^a-z0-9]+/g,"");
+function toDay(v){
+ if(typeof v==="number"&&isFinite(v))return Math.min(6,Math.max(0,Math.round(v)));
+ const s=String(v==null?"":v).trim().toLowerCase();
+ if(!s)return null;
+ if(/^\d+$/.test(s))return Math.min(6,Math.max(0,+s));
+ return DAYW[s]===undefined?null:DAYW[s];
+}
+function toMin(v){
+ if(v===null||v===undefined||v==="")return NaN;
+ if(typeof v==="number")return isFinite(v)?(v<=24&&v>=0?v*60:v):NaN;
+ let s=String(v).trim().toLowerCase().replace(/(\d)\s*\.\s*(\d{2})/,"$1:$2").replace(/\s+/g,"");
+ if(!s)return NaN;
+ let ap="";const mm0=s.match(/(am|pm)/);
+ if(mm0){ap=mm0[1];s=s.replace(/a\.?m\.?|p\.?m\.?/,"")}
+ s=s.replace(/:+$/,"");
+ let h=NaN,mi=0,hit=s.match(/^(\d{1,2}):(\d{1,2})$/);
+ if(hit){h=+hit[1];mi=+hit[2]}
+ else if(/^\d{1,4}$/.test(s)){
+  if(s.length<=2){h=+s;mi=0}
+  else if(s.length===3){h=+s[0];mi=+s.slice(1)}
+  else{h=+s.slice(0,2);mi=+s.slice(2)}
+ }
+ if(!isFinite(h))return NaN;
+ if(ap==="pm"&&h<12)h+=12;
+ if(ap==="am"&&h===12)h=0;
+ return h*60+mi;
+}
+function toCat(v){
+ if(v===null||v===undefined)return null;
+ const key=String(v).trim();
+ if(!key)return null;
+ if(CATS[key])return key;
+ const n=normText(key);
+ for(const k in CATS){if(normText(CATS[k][0])===n)return k}
+ for(const k in CATS){if(normText(k)===n)return k}
+ const t=key.toLowerCase();
+ if(/ministr/.test(t))return"ministry";
+ if(/classes|\bclass\b|lecture|course|schoolwork/.test(t))return"class";
+ if(/church|cbs/.test(t))return"church";
+ if(/spirit|bible|prayer|growthplan|devotion|meditat/.test(t))return"spiritual";
+ if(/academ|math|assignment|revision/.test(t))return"academic";
+ if(/leader|mentor|cids|disciple/.test(t))return"leader";
+ if(/skill|tech|creativ|design|\bai\b|video|writ/.test(t))return"skills";
+ if(/financ|wealth|money|sales|business|repair/.test(t))return"finance";
+ if(/buffer|meal|break|lunch|dinner|travel|transit|rest|sleep|open|transit/.test(t))return"buffer";
+ return null;
+}
+function toTag(v){
+ if(v===true)return"anchor";
+ if(v===false)return"floor";
+ const t=String(v==null?"":v).toLowerCase();
+ if(!t)return null;
+ if(/anchor|fixed|locked/.test(t))return"anchor";
+ if(/floor|daily|minimum/.test(t))return"floor";
+ if(/buffer|open|flex|free/.test(t))return"buffer";
+ return null;
+}
+// weekly template, used to recover categories for legacy data
+const TPL=seed();
+const TPL_SLOT=new Map(),TPL_TITLE=new Map(),TPL_START=new Map();
+TPL.forEach(t=>{
+ TPL_SLOT.set(t.day+"|"+t.start,t);
+ const k=normText(t.title);
+ if(!TPL_TITLE.has(k))TPL_TITLE.set(k,t);
+ if(!TPL_START.has(t.start))TPL_START.set(t.start,t);
+});
+function tplFor(day,start,title){
+ return TPL_SLOT.get(day+"|"+start)||TPL_TITLE.get(normText(title))||TPL_START.get(start)||null;
+}
+function normalizeBlock(raw){
+ const src=(raw&&typeof raw==="object")?raw:{title:String(raw==null?"":raw)};
+ let day=toDay(src.day);
+ if(day===null)day=toDay(src.dayName);
+ if(day===null)day=toDay(src.day_of_week);
+ if(day===null)day=toDay(src.dow);
+ if(day===null)day=toDay(src.weekday);
+ if(day===null)day=0;
+ let start=toMin(src.start!==undefined?src.start:(src.from!==undefined?src.from:(src.begin!==undefined?src.begin:src.startTime)));
+ let end=toMin(src.end!==undefined?src.end:(src.to!==undefined?src.to:(src.finish!==undefined?src.finish:src.endTime)));
+ if(!isFinite(end)&&isFinite(start))end=start+30;
+ const titleRaw=src.title!==undefined?src.title:(src.name!==undefined?src.name:(src.activity!==undefined?src.activity:src.label));
+ const title=String(titleRaw==null?"Untitled":titleRaw).trim()||"Untitled";
+ const tpl=isFinite(start)?tplFor(day,Math.round(start/30)*30,title):null;
+ let cat=toCat(src.cat!==undefined?src.cat:(src.category!==undefined?src.category:src.area));
+ if(!cat&&tpl)cat=tpl.cat;
+ if(!cat)cat=toCat(title);
+ if(!cat)cat="buffer";
+ let tag=toTag(src.tag!==undefined?src.tag:src.type);
+ if(!tag&&tpl)tag=tpl.tag;
+ if(!tag)tag=(cat==="buffer"?"buffer":"floor");
+ let status=["Done","Missed","Planned"].includes(src.status)?src.status:null;
+ if(!status)status=(src.done===true||src.completed===true)?"Done":(src.missed===true?"Missed":"Planned");
+ return {
+  id:(typeof src.id==="string"&&src.id)?src.id:uid(),
+  day,start:Math.round(start/30)*30,end:Math.round(end/30)*30,title,cat,tag,status,
+  prop:!!(src.prop!==undefined?src.prop:src.proposed)
+ };
+}
+function normalizeList(arr){
+ const src=Array.isArray(arr)?arr:[];
+ const nums=src.map(x=>x&&typeof x.day==="number"?x.day:null).filter(n=>n!==null);
+ const oneBased=nums.length&&Math.min.apply(null,nums)>=1&&Math.max.apply(null,nums)===7;
+ const out=[];
+ src.forEach(raw=>{
+  let r=raw;
+  if(oneBased&&r&&typeof r.day==="number")r=Object.assign({},r,{day:r.day-1});
+  const b=normalizeBlock(r);
+  if(isFinite(b.start)&&isFinite(b.end)&&b.end>b.start&&b.start>=0&&b.end<=1440){
+   if(!out.some(o=>o.day===b.day&&o.start===b.start&&o.end===b.end&&normText(o.title)===normText(b.title)))out.push(b);
+  }
+ });
+ out.sort((a,b)=>a.day-b.day||a.start-b.start||a.end-b.end);
+ return out;
+}
+function normalizeHistory(h){
+ if(!h||typeof h!=="object")return{};
+ const out={};
+ Object.keys(h).forEach(k=>{
+  const e=h[k];
+  if(!e||typeof e!=="object")return;
+  const dk=/^\d{4}-\d{2}-\d{2}$/.test(k)?k:(typeof e.date==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(e.date)?e.date:null);
+  if(!dk)return;
+  const dayIdx=new Date(dk+"T12:00:00").getDay();
+  const src=Array.isArray(e.blocks)?e.blocks:[];
+  const nb=src.map(r=>normalizeBlock(Object.assign({},r,{day:dayIdx}))).filter(b=>isFinite(b.start)&&isFinite(b.end)&&b.end>b.start);
+  const done=nb.filter(b=>b.status==="Done").reduce((a,b)=>a+(b.end-b.start),0);
+  const missed=nb.filter(b=>b.status==="Missed").reduce((a,b)=>a+(b.end-b.start),0);
+  const planned=nb.reduce((a,b)=>a+(b.end-b.start),0);
+  const floors=CORE.filter(c=>nb.filter(b=>b.cat===c&&b.status==="Done").reduce((a,b)=>a+(b.end-b.start),0)>=30).length;
+  out[dk]=Object.assign({},e,{date:dk,dayName:FULLD[dayIdx],blocks:nb,doneMins:done,missedMins:missed,plannedMins:planned,floorsMet:floors});
+ });
+ return out;
+}
+
+// ---- one-time data migrations (run once per device) ----
+const MIGRATIONS=[
+ {id:"2026-12-wed20-wealthiq",run(){
+  const b=blocks.find(x=>x.day===3&&x.start===1200&&/skills\s*&\s*tech/i.test(x.title));
+  if(b){b.title="WealthIQ class";b.cat="finance";b.tag="anchor"}
+ }}
+];
+function runMigrations(){
+ let done=[];
+ try{done=JSON.parse(localStorage.getItem("wat-migrations")||"[]");if(!Array.isArray(done))done=[]}catch(e){done=[]}
+ let changed=false;
+ MIGRATIONS.forEach(m=>{
+  if(done.indexOf(m.id)>=0)return;
+  try{m.run()}catch(e){}
+  done.push(m.id);changed=true;
+ });
+ if(changed){
+  try{localStorage.setItem("wat-migrations",JSON.stringify(done))}catch(e){}
+  save();render();
+ }
+}
+function repairSchedule(quiet,fill){
+ const beforeCats=blocks.map(b=>b.cat);
+ const nb=normalizeList(blocks);
+ let fixed=0;
+ nb.forEach((b,i)=>{if(beforeCats[i]!==undefined&&beforeCats[i]!==b.cat)fixed++});
+ blocks=nb;
+ const restored=[],filled=[];
+ for(let d=0;d<7;d++){
+  const have=blocks.filter(b=>b.day===d);
+  const tplDay=TPL.filter(x=>x.day===d);
+  if(!tplDay.length)continue;
+  const mk=x=>({id:uid(),day:x.day,start:x.start,end:x.end,title:x.title,cat:x.cat,tag:x.tag,status:"Planned",prop:false});
+  if(!have.length){blocks=blocks.concat(tplDay.map(mk));restored.push(FULLD[d]);continue}
+  if(fill&&have.length<tplDay.length){
+   const missing=tplDay.filter(x=>!have.some(b=>b.start===x.start&&normText(b.title)===normText(x.title)));
+   if(missing.length){blocks=blocks.concat(missing.map(mk));filled.push(FULLD[d]+" (+"+missing.length+")")}
+  }
+ }
+ blocks.sort((a,b)=>a.day-b.day||a.start-b.start||a.end-b.end);
+ save();render();
+ const parts=[];
+ const cf=fixed||beforeCats.filter(c=>!CATS[c]).length;
+ if(cf)parts.push(cf+" colour"+(cf===1?"":"s")+" fixed");
+ if(restored.length)parts.push(restored.join(" & ")+" restored");
+ if(filled.length)parts.push(filled.join(" & ")+" completed");
+ if(!quiet)toast(parts.length?"🧩 "+parts.join(" · "):"Nothing to repair — all 7 days look complete");
+ return {fixed:cf,restored,filled};
+}
+function incompleteDays(){
+ const out=[];
+ for(let d=0;d<7;d++){
+  const have=blocks.filter(b=>b.day===d).length,tot=TPL.filter(x=>x.day===d).length;
+  if(have>0&&have<tot)out.push({day:d,have,tot});
+ }
+ return out;
+}
+function autoRepairOnce(){
+ try{if(localStorage.getItem("wat-repair-v2"))return;localStorage.setItem("wat-repair-v2","1")}catch(e){}
+ const missingCats=blocks.filter(b=>!CATS[b.cat]).length;
+ const emptyDays=[0,1,2,3,4,5,6].filter(d=>!blocks.some(b=>b.day===d)).length;
+ const shortDays=incompleteDays();
+ if(!missingCats&&!emptyDays){if(shortDays.length)setTimeout(()=>toast("🧩 "+shortDays.map(x=>FULLD[x.day]).join(" & ")+" have fewer blocks than your template — tap 🧩 Repair to restore them"),1800);return}
+ const r=repairSchedule(true);
+ const msg=[];
+ if(r.fixed)msg.push(r.fixed+" colours fixed");
+ if(r.restored.length)msg.push(r.restored.join(" & ")+" restored");
+ if(msg.length)toast("🧩 "+msg.join(" · "));
+}
+// ================================================================
+
 function seed(){
  const S=[];const add=(d,a,b,t,c,g,p)=>S.push({id:uid(),day:d,start:tm(a),end:tm(b),title:t,cat:c,tag:g,status:"Planned",prop:!!p});
  for(let d=0;d<7;d++){
@@ -351,7 +563,7 @@ function seed(){
  add(3,"18:00","18:30","Unwind: put down bag, change, relax","buffer","buffer",true);
  add(3,"18:30","19:00","Prepare something to eat","buffer","buffer",true);
  add(3,"19:00","20:00","Financial Growth (Wednesday weekly cycle: time to be confirmed)","finance","floor",true);
- add(3,"20:00","21:00","Skills & Tech: AI, design, video, or a quick post for the WhatsApp channel","skills","floor",true);
+ add(3,"20:00","21:00","WealthIQ class","finance","anchor",true);
  add(3,"21:00","22:00","Leadership: leadership resource or John Maxwell video, then apply it","leader","floor",true);
  add(3,"22:00","22:30","Chats & follow-ups: reply, reach out to my guys","buffer","buffer",true);
  add(3,"22:30","23:00","Shower, wind down, bed","buffer","buffer",true);
@@ -427,11 +639,11 @@ function autoResetStale(){
  save();
 }
 function load(){
- try{const r=localStorage.getItem(KEY);if(r){const a=JSON.parse(r);if(Array.isArray(a)&&a.length)return a}}catch(e){}
+ try{const r=localStorage.getItem(KEY);if(r){const a=JSON.parse(r);if(Array.isArray(a)&&a.length)return normalizeList(a)}}catch(e){}
  return seed();
 }
 function loadHistory(){
- try{const h=localStorage.getItem(HIST_KEY);if(h){const o=JSON.parse(h);if(o&&typeof o==="object")return o}}catch(e){}
+ try{const h=localStorage.getItem(HIST_KEY);if(h){const o=JSON.parse(h);if(o&&typeof o==="object")return normalizeHistory(o)}}catch(e){}
  return {};
 }
 function saveHistory(){try{localStorage.setItem(HIST_KEY,JSON.stringify(history))}catch(e){}}
@@ -563,7 +775,7 @@ function renderVerticalDay(d,S,E,nowM){
    const c=CATS[b.cat]||CATS.buffer;
    const stCls=`${c[3]?" k":""}${b.status=="Done"?" done":b.status=="Missed"?" missed":""}${fCat&&fCat!=b.cat?" dim":""}${selId==b.id?" sel":""}`;
    const mark=b.status=="Done"?"✓ ":b.status=="Missed"?"✕ ":"";
-   return`<div class="vblk${stCls}" data-id="${b.id}" style="--h:${c[1]};--s:${c[2]}%"><b>${mark}${esc(b.title)}</b><small>${fmt(b.start)}–${fmt(b.end)} · ${c[0]}${b.prop?" · Proposed":""}</small></div>`;
+   return`<div class="vblk${stCls}" data-id="${b.id}" style="--h:${c[1]};--s:${c[2]}%"><b>${mark}${b.tag==="anchor"?"★ ":""}${esc(b.title)}</b><small>${fmt(b.start)}–${fmt(b.end)} · ${c[0]}${b.prop?" · Proposed":""}</small></div>`;
   }).join("");
   out+=`<div class="vrow${m%60===0?" hr-mark":""}${isNow?" now-row":""}" data-slot="${idx}"><div class="vtime">${fmt(m)}</div><div class="vslots">${zHtml}${bHtml}</div></div>`;
  }
@@ -633,11 +845,11 @@ function render(){
    const L=Math.max(1,lanes.length),laneH=Math.max(70,Math.min(150,Math.floor((availH-48)/L)));
    rowH=18+L*laneH;
    inner=zh+vis.map(b=>{const{c,k}=cls(b),ch=laneH-4,[hd,dt]=splitT(b.title),nr=CW<52,vt=nr&&b.ow<56,tl=vt?1:nr?Math.min(5,Math.max(1,Math.floor((ch-34)/13.5))):(ch>=80?2:1),dl=dt&&!(nr&&b.ow<100)?Math.max(0,Math.floor((ch-14-13.5*tl-13)/12.5)):0;
-    return`<div class="blk cd${k}${vt?" vt":""}${nr&&!vt?" nw":""}" data-id="${b.id}" style="--h:${c[1]};--s:${c[2]}%;left:${b.cx}px;top:${17+b.lane*laneH}px;width:${b.ow}px;height:${ch}px"><i style="left:${b.px-b.cx}px;width:${Math.max(b.bw,3)}px"></i><b style="-webkit-line-clamp:${tl}">${b.status=="Done"?"✓ ":b.status=="Missed"?"✕ ":""}${esc(hd)}</b>${dl?`<p style="-webkit-line-clamp:${dl}">${esc(dt)}</p>`:""}<span>${nr?sh(b.os,b.oe):fmt(b.os)+"–"+fmt(b.oe)}</span></div>`}).join("");
+    return`<div class="blk cd${k}${vt?" vt":""}${nr&&!vt?" nw":""}" data-id="${b.id}" style="--h:${c[1]};--s:${c[2]}%;left:${b.cx}px;top:${17+b.lane*laneH}px;width:${b.ow}px;height:${ch}px"><i style="left:${b.px-b.cx}px;width:${Math.max(b.bw,3)}px"></i><b style="-webkit-line-clamp:${tl}">${b.status=="Done"?"✓ ":b.status=="Missed"?"✕ ":""}${b.tag==="anchor"?"★ ":""}${esc(hd)}</b>${dl?`<p style="-webkit-line-clamp:${dl}">${esc(dt)}</p>`:""}<span>${nr?sh(b.os,b.oe):fmt(b.os)+"–"+fmt(b.oe)}</span></div>`}).join("");
   }else{
    rowH=weekH;const area=rowH-16;
    inner=zh+layout(vis).map(b=>{const{c,k}=cls(b),left=(b.start-S)/30*CW,w=(b.end-b.start)/30*CW-2,laneH=area/b.n,ht=laneH-2,lines=Math.floor((ht-8)/13.5),sp=w>=100&&lines>=4,tl=Math.max(1,lines-(sp?1:0));
-    return`<div class="blk${k}" data-id="${b.id}" style="--h:${c[1]};--s:${c[2]}%;left:${left}px;top:${15+b.lane*laneH}px;width:${w}px;height:${ht}px">${w>=46&&lines>=1?`<b style="-webkit-line-clamp:${tl}">${b.status=="Done"?"✓ ":b.status=="Missed"?"✕ ":""}${esc(b.title)}</b>`:""}${sp?`<span>${fmt(b.os)}–${fmt(b.oe)}</span>`:""}</div>`}).join("");
+    return`<div class="blk${k}" data-id="${b.id}" style="--h:${c[1]};--s:${c[2]}%;left:${left}px;top:${15+b.lane*laneH}px;width:${w}px;height:${ht}px">${w>=46&&lines>=1?`<b style="-webkit-line-clamp:${tl}">${b.status=="Done"?"✓ ":b.status=="Missed"?"✕ ":""}${b.tag==="anchor"?"★ ":""}${esc(b.title)}</b>`:""}${sp?`<span>${fmt(b.os)}–${fmt(b.oe)}</span>`:""}</div>`}).join("");
   }
   h+=`<div class="hr"><div class="hl${d==td?" today":""}"${!one?` data-d="${d}" title="Show ${FULLD[d]} only" style="cursor:pointer"`:""}>${DAYS[d]}<small>${d==td?"Today":FULLD[d]}</small></div><div class="hc${d==td?" today":""}" data-d="${d}" data-s="${S}" style="width:${rowW}px;height:${rowH}px">${inner}</div></div>`;
  });
@@ -645,7 +857,7 @@ function render(){
  scrollToCurrentTime(false);
 }
 const CW0=(W,N)=>fit?Math.max(W<640?52:24,(W-78)/N):64;
-function showInfo(b){const c=CATS[b.cat]||CATS.buffer;$("info").innerHTML=`<b>${esc(b.title)}</b> <small>· ${FULLD[b.day]} ${fmt(b.start)}–${fmt(b.end)} (${hrs(b.end-b.start)}) · ${c[0]}${b.prop?" · Proposed":""}${b.status=="Done"?" · Done":b.status=="Missed"?" · Missed":""}</small>`}
+function showInfo(b){const c=CATS[b.cat]||CATS.buffer;$("info").innerHTML=`<b>${esc(b.title)}</b> <small>· ${FULLD[b.day]} ${fmt(b.start)}–${fmt(b.end)} (${hrs(b.end-b.start)}) · ${c[0]}${b.tag==="anchor"?" · ★ Anchor":""}${b.prop?" · Proposed":""}${b.status=="Done"?" · Done":b.status=="Missed"?" · Missed":""}</small>`}
 const qDay=()=>fDay=="all"?todayIdx():+fDay;
 
 // editor
@@ -672,20 +884,22 @@ function quickAdd(c){
 function openIO(mode){
  const ta=$("iota");$("ioerr").textContent="";
  if(mode=="exp"){$("iot").textContent="Export JSON";$("ioh").textContent="Copy this JSON backup or paste it into another browser/device via Import JSON.";ta.value=JSON.stringify({version:1,tz:"Africa/Lagos",blocks,history},null,1);ta.readOnly=true;$("ioapply").style.display="none";$("iocopy").style.display=""}
- else{$("iot").textContent="Import JSON";$("ioh").textContent="Paste exported JSON here. This replaces the current schedule blocks and merges history.";ta.value="";ta.readOnly=false;$("ioapply").style.display="";$("iocopy").style.display="none"}
+ else{$("iot").textContent="Import JSON";$("ioh").textContent="Paste exported JSON here — from this app or any older version. Blocks are matched by day, time and name, so nothing lands in the wrong box. This replaces the current blocks and merges history.";ta.value="";ta.readOnly=false;$("ioapply").style.display="";$("iocopy").style.display="none"}
  $("iod").showModal();if(mode=="exp")ta.select();
 }
 function doImport(){
  try{
   const parsed=JSON.parse($("iota").value);
-  let o=Array.isArray(parsed)?parsed:parsed.blocks;
-  if(!Array.isArray(o))throw 0;
-  const ok=o.map(b=>({id:uid(),day:Math.min(6,Math.max(0,b.day|0)),start:Math.round(b.start/30)*30,end:Math.round(b.end/30)*30,title:String(b.title||"Untitled"),cat:CATS[b.cat]?b.cat:"buffer",tag:TAGS.includes(b.tag)?b.tag:"buffer",status:["Done","Missed"].includes(b.status)?b.status:"Planned",prop:!!b.prop})).filter(b=>b.end>b.start&&b.start>=0&&b.end<=1440);
+  let src=Array.isArray(parsed)?parsed:(parsed&&(parsed.blocks||parsed.data||parsed.schedule||parsed.items||parsed.blocksList));
+  if(!Array.isArray(src))throw 0;
+  const ok=normalizeList(src);
   if(!ok.length)throw 0;
   blocks=ok;
-  if(parsed&&parsed.history&&typeof parsed.history==="object"){history={...history,...parsed.history};saveHistory()}
-  save();render();$("iod").close();toast("Imported "+ok.length+" blocks");
- }catch(e){$("ioerr").textContent="Could not read that JSON. Paste a full export (an array of blocks)."}
+  if(parsed&&parsed.history&&typeof parsed.history==="object"){history=Object.assign({},history,normalizeHistory(parsed.history));saveHistory()}
+  save();render();$("iod").close();
+  const days=new Set(ok.map(b=>b.day)).size;
+  toast("Imported "+ok.length+" blocks across "+days+" day"+(days===1?"":"s")+" — colours matched automatically");
+ }catch(e){$("ioerr").textContent="Could not read that JSON. Paste a full export (an array of blocks) or an object containing a blocks array."}
 }
 
 function startNewWeek(){
@@ -793,6 +1007,7 @@ $("b24").onclick=()=>{full=!full;didAutoScroll=false;render()};$("bfit").onclick
 $("badd").onclick=()=>{const d=qDay(),s=Math.max(freeSlot(d),0);openEdit({title:"",cat:"skills",day:d,start:s,end:s+30,tag:"floor",status:"Planned",prop:false},true)};
 $("bexp").onclick=()=>openIO("exp");$("bimp").onclick=()=>openIO("imp");
 $("bnewWeek").onclick=startNewWeek;
+$("bfix").onclick=()=>{let fill=false;const inc=incompleteDays();if(inc.length){fill=confirm("These days have fewer blocks than your template:\n\n"+inc.map(x=>FULLD[x.day]+" — "+x.have+" of "+x.tot+" blocks").join("\n")+"\n\nAdd the missing blocks back?")}repairSchedule(false,fill)};
 $("bcsvWeek").onclick=exportWeekCSV;$("bcsvAll").onclick=exportHistoryCSV;
 $("bref").onclick=()=>{blocks=load();render();toast("Refreshed from saved data")};
 $("brst").onclick=()=>{const b=$("brst");if(!rst){rst=true;b.textContent="Click again to confirm reset";setTimeout(()=>{rst=false;b.textContent="Reset to Default Schedule"},3500)}else{rst=false;b.textContent="Reset to Default Schedule";blocks=seed();save();render();toast("Default schedule restored")}};
@@ -885,10 +1100,36 @@ $("grid").addEventListener("mouseleave",()=>tipEl.classList.remove("on"));
 var PK="wat-push-key",pt;
 const hasPush=()=>"serviceWorker" in navigator&&"PushManager" in window&&window.Notification;
 function u8(s){const p="=".repeat((4-s.length%4)%4),r=atob((s+p).replace(/-/g,"+").replace(/_/g,"/"));return Uint8Array.from(r,c=>c.charCodeAt(0))}
-function pushBody(sub){return JSON.stringify({key:localStorage.getItem(PK),sub,updatedAt:Date.now(),history,blocks:blocks.map(b=>{const[h,d]=splitT2(b.title);return{id:b.id,day:b.day,start:b.start,end:b.end,title:h,status:b.status||"Planned",body:fmt(b.start)+"\u2013"+fmt(b.end)+(d?" \u00b7 "+d:"")+" \u00b7 Avoid: "+avoidList(b)[0]}})})}
+function pushBody(sub){return JSON.stringify({key:localStorage.getItem(PK),sub,updatedAt:Date.now(),history,blocks:blocks.map(b=>{const[h,d]=splitT2(b.title);return{id:b.id,day:b.day,start:b.start,end:b.end,title:h,cat:b.cat,tag:b.tag,status:b.status||"Planned",prop:!!b.prop,body:fmt(b.start)+"\u2013"+fmt(b.end)+(d?" \u00b7 "+d:"")+" \u00b7 Avoid: "+avoidList(b)[0]}})})}
 async function syncPush(){try{if(!hasPush()||Notification.permission!="granted"||!localStorage.getItem(PK))return;const reg=await navigator.serviceWorker.ready,sub=await reg.pushManager.getSubscription();if(!sub)return;const x=await fetch("/api/sync",{method:"POST",headers:{"content-type":"application/json"},body:pushBody(sub)});if(x.ok)localStorage.setItem("wat-sync-ts",String(Date.now()))}catch(e){}}
 function syncSoon(){clearTimeout(pt);pt=setTimeout(syncPush,1500)}
-async function pullState(){try{if(!hasPush()||Notification.permission!="granted"||!localStorage.getItem(PK))return;const x=await fetch("/api/state?key="+encodeURIComponent(localStorage.getItem(PK)));if(!x.ok)return;const d=await x.json();if(!d||!d.updatedAt||!Array.isArray(d.blocks)||!d.blocks.length)return;const mine=+localStorage.getItem("wat-sync-ts")||0;if(d.updatedAt<=mine)return;blocks=d.blocks;if(d.history&&typeof d.history=="object")history=d.history;localStorage.setItem("wat-sync-ts",String(d.updatedAt));save();render();toast("Synced from your other device")}catch(e){}}
+async function pullState(){try{
+ if(!hasPush()||Notification.permission!="granted"||!localStorage.getItem(PK))return;
+ const x=await fetch("/api/state?key="+encodeURIComponent(localStorage.getItem(PK)));
+ if(!x.ok)return;
+ const d=await x.json();
+ if(!d||!d.updatedAt||!Array.isArray(d.blocks)||!d.blocks.length)return;
+ const mine=+localStorage.getItem("wat-sync-ts")||0;
+ if(d.updatedAt<=mine)return;
+ const inc=normalizeList(d.blocks);
+ if(!inc.length)return;
+ // A day is only ever replaced by a version with at least as many blocks,
+ // so a bad or partial sync can never wipe a day again.
+ let merged=[],lost=false;
+ for(let day=0;day<7;day++){
+  const L=blocks.filter(b=>b.day===day),R=inc.filter(b=>b.day===day);
+  if(R.length>=L.length){merged=merged.concat(R);if(R.length<L.length)lost=true}
+  else {merged=merged.concat(L);lost=true}
+ }
+ merged.sort((a,b)=>a.day-b.day||a.start-b.start||a.end-b.end);
+ const same=merged.length===blocks.length&&merged.every((b,i)=>b.day===blocks[i].day&&b.start===blocks[i].start&&normText(b.title)===normText(blocks[i].title));
+ localStorage.setItem("wat-sync-ts",String(d.updatedAt));
+ if(same&&!lost)return;
+ blocks=merged;
+ if(d.history&&typeof d.history=="object")history=Object.assign({},history,d.history);
+ save();render();
+ toast(lost?"Synced — kept this device's fuller days":"Synced from your other device");
+}catch(e){}}
 async function enablePush(){
  if(!hasPush()){toast("Push isn\u2019t available here. On iPhone, add the app to your Home Screen first.");return}
  let k=localStorage.getItem(PK);if(!k){k=prompt("Enter your APP_KEY (the one you set on Vercel)");if(!k)return;localStorage.setItem(PK,k)}
@@ -902,5 +1143,5 @@ async function enablePush(){
 $("bnot").onclick=enablePush;
 if(hasPush()&&Notification.permission=="granted"){navigator.serviceWorker.register("/sw.js");$("bnot").textContent="\U0001F514 On";syncSoon();pullState()}
 window.addEventListener("storage",e=>{if(e.key==KEY){blocks=load();render()}if(e.key==HIST_KEY){history=loadHistory();renderCalendar()}});
-blocks=load();history=loadHistory();autoResetStale();syncMobileSections();render();pullState();
+blocks=load();history=loadHistory();autoResetStale();runMigrations();syncMobileSections();render();autoRepairOnce();pullState();
 </script></body></html>
