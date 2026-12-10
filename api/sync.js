@@ -24,7 +24,9 @@ module.exports = async (req, res) => {
         Number.isFinite(b.start) &&
         Number.isFinite(b.end) &&
         b.end > b.start &&
-        typeof b.title === "string"
+        typeof b.title === "string" &&
+        typeof b.cat === "string" &&
+        b.end <= 1440
     )
     .slice(0, 500);
   if (!clean.length) return res.status(400).json({ error: "no valid blocks" });
