@@ -679,6 +679,7 @@ function doImport(){
 }
 
 function startNewWeek(){
+ if(!confirm("Start a new week?\n\nThis clears every Done and Missed tick on the schedule. Your saved daily history stays."))return;
  recordDateSnapshot(todayKeyWAT());
  blocks=blocks.map(b=>({...b,status:"Planned"}));
  save();render();
