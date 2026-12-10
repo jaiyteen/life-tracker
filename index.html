@@ -27,6 +27,12 @@ button.dng{color:#d92d20}
 .pulse-main{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
 .streak-pill{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok);font-weight:700;padding:2px 8px;border-radius:999px;font-size:11.5px;white-space:nowrap}
 .pulse-x{background:transparent;border:0;color:var(--mu);padding:2px 6px;font-size:15px;line-height:1}
+.fix-banner{background:linear-gradient(120deg,color-mix(in srgb,#f59e0b 16%,var(--sf)),color-mix(in srgb,#f59e0b 6%,var(--sf)));border-color:color-mix(in srgb,#f59e0b 45%,var(--ln2))}
+.fix-banner b{font-size:12.5px}
+.fix-banner .fix-list{color:var(--mu);font-size:12px}
+.fix-actions{display:flex;align-items:center;gap:6px;flex:0 0 auto}
+.fix-actions button{font-size:12px;padding:5px 10px;border-radius:8px;border:1px solid color-mix(in srgb,#f59e0b 50%,var(--ln2));background:color-mix(in srgb,#f59e0b 18%,var(--sf));color:var(--tx);cursor:pointer;font-weight:600}
+.fix-actions .x{border:0;background:transparent;color:var(--mu);font-weight:400;padding:2px 6px;font-size:15px;line-height:1}
 
 /* 4-Tab Mobile Navigation */
 .sec-tabs{display:none;gap:5px;margin-bottom:10px}
@@ -186,6 +192,7 @@ textarea{width:100%;height:260px;font:12px/1.4 ui-monospace,Menlo,monospace;back
  </div>
 </div>
 
+<div class="pulse-banner fix-banner" id="fixbar" style="display:none"></div>
 <div class="pulse-banner" id="pulseBanner">
  <div class="pulse-main" id="pulseText"></div>
  <button type="button" class="pulse-x" id="pulseClose" title="Dismiss check-in">×</button>
@@ -478,6 +485,29 @@ function repairSchedule(quiet,fill){
  if(!quiet)toast(parts.length?"🧩 "+parts.join(" · "):"Nothing to repair — all 7 days look complete");
  return {fixed:cf,restored,filled};
 }
+
+function doRepair(){
+ const inc=incompleteDays();
+ let fill=false;
+ if(inc.length)fill=confirm("These days have fewer blocks than your template:\n\n"+inc.map(x=>FULLD[x.day]+" — "+x.have+" of "+x.tot+" blocks").join("\n")+"\n\nAdd the missing blocks back?");
+ repairSchedule(false,fill);
+ renderFixBar();
+}
+function renderFixBar(){
+ const el=$("fixbar");if(!el)return;
+ const inc=incompleteDays();
+ const empty=[0,1,2,3,4,5,6].filter(d=>!blocks.some(b=>b.day===d));
+ let hide=false;try{hide=sessionStorage.getItem("wat-fixbar-hide")==="1"}catch(e){}
+ if((!inc.length&&!empty.length)||hide){el.style.display="none";el.innerHTML="";return}
+ const label=inc.length
+  ?inc.map(x=>FULLD[x.day]+" has "+x.have+" of "+x.tot+" blocks").join(" · ")
+  :empty.map(d=>FULLD[d]+" is empty").join(" · ");
+ el.style.display="";
+ el.innerHTML='<div class="pulse-main"><b>🧩 Missing blocks found</b><span class="fix-list">'+esc(label)+'</span></div>'
+  +'<div class="fix-actions"><button type="button" id="fixnow">Repair now</button><button type="button" class="x" id="fixx" title="Not now">×</button></div>';
+ $("fixnow").onclick=doRepair;
+ $("fixx").onclick=()=>{try{sessionStorage.setItem("wat-fixbar-hide","1")}catch(e){}el.style.display="none";el.innerHTML=""};
+}
 function incompleteDays(){
  const out=[];
  for(let d=0;d<7;d++){
@@ -491,7 +521,7 @@ function autoRepairOnce(){
  const missingCats=blocks.filter(b=>!CATS[b.cat]).length;
  const emptyDays=[0,1,2,3,4,5,6].filter(d=>!blocks.some(b=>b.day===d)).length;
  const shortDays=incompleteDays();
- if(!missingCats&&!emptyDays){if(shortDays.length)setTimeout(()=>toast("🧩 "+shortDays.map(x=>FULLD[x.day]).join(" & ")+" have fewer blocks than your template — tap 🧩 Repair to restore them"),1800);return}
+ if(!missingCats&&!emptyDays)return;
  const r=repairSchedule(true);
  const msg=[];
  if(r.fixed)msg.push(r.fixed+" colours fixed");
@@ -789,6 +819,7 @@ function render(){
  $("b24").textContent=full?"Show 5 AM–11 PM":"Show 24h";
  $("qtarget").textContent=FULLD[qDay()];
  renderPulseBanner();
+ renderFixBar();
 
  // legend
  $("legend").innerHTML=Object.keys(CATS).map(c=>`<span class="chip${fCat==c?" on":""}" data-c="${c}" style="--h:${CATS[c][1]};--s:${CATS[c][2]}%"><i></i>${CATS[c][0]}</span>`).join("")+(fCat?`<span class="chip" data-c="">Clear highlight</span>`:"");
@@ -1007,7 +1038,7 @@ $("b24").onclick=()=>{full=!full;didAutoScroll=false;render()};$("bfit").onclick
 $("badd").onclick=()=>{const d=qDay(),s=Math.max(freeSlot(d),0);openEdit({title:"",cat:"skills",day:d,start:s,end:s+30,tag:"floor",status:"Planned",prop:false},true)};
 $("bexp").onclick=()=>openIO("exp");$("bimp").onclick=()=>openIO("imp");
 $("bnewWeek").onclick=startNewWeek;
-$("bfix").onclick=()=>{let fill=false;const inc=incompleteDays();if(inc.length){fill=confirm("These days have fewer blocks than your template:\n\n"+inc.map(x=>FULLD[x.day]+" — "+x.have+" of "+x.tot+" blocks").join("\n")+"\n\nAdd the missing blocks back?")}repairSchedule(false,fill)};
+$("bfix").onclick=doRepair;
 $("bcsvWeek").onclick=exportWeekCSV;$("bcsvAll").onclick=exportHistoryCSV;
 $("bref").onclick=()=>{blocks=load();render();toast("Refreshed from saved data")};
 $("brst").onclick=()=>{const b=$("brst");if(!rst){rst=true;b.textContent="Click again to confirm reset";setTimeout(()=>{rst=false;b.textContent="Reset to Default Schedule"},3500)}else{rst=false;b.textContent="Reset to Default Schedule";blocks=seed();save();render();toast("Default schedule restored")}};
@@ -1144,4 +1175,5 @@ $("bnot").onclick=enablePush;
 if(hasPush()&&Notification.permission=="granted"){navigator.serviceWorker.register("/sw.js");$("bnot").textContent="\U0001F514 On";syncSoon();pullState()}
 window.addEventListener("storage",e=>{if(e.key==KEY){blocks=load();render()}if(e.key==HIST_KEY){history=loadHistory();renderCalendar()}});
 blocks=load();history=loadHistory();autoResetStale();runMigrations();syncMobileSections();render();autoRepairOnce();pullState();
-</script></body></html>
+</script><script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a67aa2d078cff680',t:'MTc5Njg4ODc4OA=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a67aa2d078cff680',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
+</body></html>
