@@ -4,6 +4,7 @@
 <meta name="claude:search" content="Interactive weekly planner in West Africa Time with 30-minute slots, daily core floors, week summary, calendar history, streaks, confetti, and CSV export.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#14161c"><link rel="apple-touch-icon" href="/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Schedule">
 <style>
 :root{box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);--bg:#f5f6f8;--sf:#fff;--tx:#1a1f2b;--mu:#667085;--ln:#eceef2;--ln2:#d5d9e0;--ac:#2f5bea;--ok:#16a34a;--bgL:91%;--fgL:22%;color-scheme:light}
 html{scroll-padding-top:env(safe-area-inset-top,0px)}
@@ -416,6 +417,15 @@ function save(){
  try{localStorage.setItem(KEY,JSON.stringify(blocks))}catch(e){}syncSoon();
  recordDateSnapshot(todayKeyWAT());
 }
+function autoResetStale(){
+ const today=todayKeyWAT();let last=null;
+ try{last=localStorage.getItem("wat-last-day");localStorage.setItem("wat-last-day",today)}catch(e){}
+ if(!last||last>=today)return;
+ const from=new Date(last+"T12:00:00"),to=new Date(today+"T12:00:00"),stale=new Set();
+ for(let d=new Date(from);d<to;d.setDate(d.getDate()+1))stale.add(d.getDay());
+ blocks.forEach(b=>{if(stale.has(b.day))b.status="Planned"});
+ save();
+}
 function load(){
  try{const r=localStorage.getItem(KEY);if(r){const a=JSON.parse(r);if(Array.isArray(a)&&a.length)return a}}catch(e){}
  return seed();
@@ -679,7 +689,6 @@ function doImport(){
 }
 
 function startNewWeek(){
- if(!confirm("Start a new week?\n\nThis clears every Done and Missed tick on the schedule. Your saved daily history stays."))return;
  recordDateSnapshot(todayKeyWAT());
  blocks=blocks.map(b=>({...b,status:"Planned"}));
  save();render();
@@ -777,7 +786,7 @@ fillSel("f_c",Object.keys(CATS).map(c=>[c,CATS[c][0]]));
 fillSel("f_d",DAYS.map((d,i)=>[i,FULLD[i]]));
 fillSel("fday",[["all","All days"],...DAYS.map((d,i)=>[i,FULLD[i]])]);
 $("fday").value=fDay;$("fday").onchange=e=>{fDay=e.target.value;render()};
-let lastD=todayIdx();document.addEventListener("visibilitychange",()=>{if(document.hidden)return;const n=todayIdx();if(n!=lastD){lastD=n;fDay=String(n);$("fday").value=fDay;render()}});
+let lastD=todayIdx();document.addEventListener("visibilitychange",()=>{if(document.hidden)return;pullState();const n=todayIdx();if(n!=lastD){lastD=n;fDay=String(n);$("fday").value=fDay;render()}});
 document.querySelector(".sec-tabs").addEventListener("click",e=>{const btn=e.target.closest("[data-sec]");if(btn)setMobileSec(btn.dataset.sec)});
 $("pulseClose").onclick=()=>{$("pulseBanner").style.display="none"};
 $("b24").onclick=()=>{full=!full;didAutoScroll=false;render()};$("bfit").onclick=()=>{fit=!fit;render()};
@@ -876,9 +885,10 @@ $("grid").addEventListener("mouseleave",()=>tipEl.classList.remove("on"));
 var PK="wat-push-key",pt;
 const hasPush=()=>"serviceWorker" in navigator&&"PushManager" in window&&window.Notification;
 function u8(s){const p="=".repeat((4-s.length%4)%4),r=atob((s+p).replace(/-/g,"+").replace(/_/g,"/"));return Uint8Array.from(r,c=>c.charCodeAt(0))}
-function pushBody(sub){return JSON.stringify({key:localStorage.getItem(PK),sub,blocks:blocks.filter(b=>b.status=="Planned").map(b=>{const[h,d]=splitT2(b.title);return{id:b.id,day:b.day,start:b.start,end:b.end,title:h,body:fmt(b.start)+"\u2013"+fmt(b.end)+(d?" \u00b7 "+d:"")+" \u00b7 Avoid: "+avoidList(b)[0]}})})}
-async function syncPush(){try{if(!hasPush()||Notification.permission!="granted"||!localStorage.getItem(PK))return;const reg=await navigator.serviceWorker.ready,sub=await reg.pushManager.getSubscription();if(!sub)return;await fetch("/api/sync",{method:"POST",headers:{"content-type":"application/json"},body:pushBody(sub)})}catch(e){}}
+function pushBody(sub){return JSON.stringify({key:localStorage.getItem(PK),sub,updatedAt:Date.now(),history,blocks:blocks.map(b=>{const[h,d]=splitT2(b.title);return{id:b.id,day:b.day,start:b.start,end:b.end,title:h,status:b.status||"Planned",body:fmt(b.start)+"\u2013"+fmt(b.end)+(d?" \u00b7 "+d:"")+" \u00b7 Avoid: "+avoidList(b)[0]}})})}
+async function syncPush(){try{if(!hasPush()||Notification.permission!="granted"||!localStorage.getItem(PK))return;const reg=await navigator.serviceWorker.ready,sub=await reg.pushManager.getSubscription();if(!sub)return;const x=await fetch("/api/sync",{method:"POST",headers:{"content-type":"application/json"},body:pushBody(sub)});if(x.ok)localStorage.setItem("wat-sync-ts",String(Date.now()))}catch(e){}}
 function syncSoon(){clearTimeout(pt);pt=setTimeout(syncPush,1500)}
+async function pullState(){try{if(!hasPush()||Notification.permission!="granted"||!localStorage.getItem(PK))return;const x=await fetch("/api/state?key="+encodeURIComponent(localStorage.getItem(PK)));if(!x.ok)return;const d=await x.json();if(!d||!d.updatedAt||!Array.isArray(d.blocks)||!d.blocks.length)return;const mine=+localStorage.getItem("wat-sync-ts")||0;if(d.updatedAt<=mine)return;blocks=d.blocks;if(d.history&&typeof d.history=="object")history=d.history;localStorage.setItem("wat-sync-ts",String(d.updatedAt));save();render();toast("Synced from your other device")}catch(e){}}
 async function enablePush(){
  if(!hasPush()){toast("Push isn\u2019t available here. On iPhone, add the app to your Home Screen first.");return}
  let k=localStorage.getItem(PK);if(!k){k=prompt("Enter your APP_KEY (the one you set on Vercel)");if(!k)return;localStorage.setItem(PK,k)}
@@ -890,7 +900,7 @@ async function enablePush(){
  }catch(e){toast("Could not turn on notifications")}
 }
 $("bnot").onclick=enablePush;
-if(hasPush()&&Notification.permission=="granted"){navigator.serviceWorker.register("/sw.js");$("bnot").textContent="\U0001F514 On";syncSoon()}
+if(hasPush()&&Notification.permission=="granted"){navigator.serviceWorker.register("/sw.js");$("bnot").textContent="\U0001F514 On";syncSoon();pullState()}
 window.addEventListener("storage",e=>{if(e.key==KEY){blocks=load();render()}if(e.key==HIST_KEY){history=loadHistory();renderCalendar()}});
-blocks=load();history=loadHistory();syncMobileSections();render();
+blocks=load();history=loadHistory();autoResetStale();syncMobileSections();render();pullState();
 </script></body></html>
