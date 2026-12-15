@@ -95,3 +95,53 @@ The old deployment (life-everything-hub.vercel.app) is a different web address,
 so its browser storage does not follow you to the new link. To bring the old
 days over: open the old site, Export JSON, then Import JSON on the new one.
 History merges in and past days appear in 📅 as they were.
+
+## Notes on blocks
+
+Every block can hold notes — a place to park a thought until that block arrives
+(e.g. "read the John Maxwell principle, then apply it" on Thursday 2:30 PM).
+
+- Open a block (tap it) and use the **Notes** section: type, press Enter or
+  **Add note**. Tick a note when it is done (it strikes through), or × it away.
+- Blocks with open notes show a **📝 count** badge in the corner of the grid.
+- Notes are saved with the block, so they survive reloads, the weekly
+  **New Week** reset, phone⇄laptop sync, JSON export/import and CSV export
+  (the CSV has a `Notes` column).
+- Nothing else about a block changed — status, category, tag and times work
+  exactly as before.
+
+## Offline use
+
+The app is offline-first. Open it once with a connection and the service worker
+caches the app itself, so after that it opens and works with **no data at all**.
+
+- Ticks, notes, added tasks and edits are written to the device immediately.
+- A small **⚡ offline** chip appears in the header while there is no connection.
+- Back online: it syncs quietly, the chip disappears, nothing else changes.
+- Notifications still need a connection (the server sends them), but the app
+  and all your planning do not.
+- Nothing ever marks a block as Missed by itself — online or offline. Only your
+  own tap changes a status. There is no catch-up when you reconnect.
+
+## Google Tasks sync (Android)
+
+`google-tasks-sync.gs` copies your week into a Google Tasks list called
+"Weekly Schedule", and keeps it in step — including blocks you add yourself.
+
+One-time setup (5 min, runs entirely inside your own Google account):
+1. script.google.com → New project → paste `google-tasks-sync.gs`.
+2. Fill in APP_KEY (the key you typed into the app's Notifications button) and
+   check APP_URL.
+3. Run `setup` once → allow permissions. It then runs every 15 minutes.
+
+What it does:
+- one task per planned block for the next DAYS_AHEAD days (default 2), due at
+  the block's start time in Lagos time
+- a block you tick Done or Missed disappears from Tasks
+- a block you delete in the app disappears from Tasks
+- a block you ADD in the app appears automatically
+- notes you write on a block become the task notes
+- hand-made tasks in that list are never touched
+
+Requirements: Notifications must be switched on in the app at least once,
+because that is what makes the app sync your plan to the server.

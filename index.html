@@ -27,6 +27,8 @@ button.dng{color:#d92d20}
 .pulse-main{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
 .streak-pill{background:color-mix(in srgb,var(--ok) 18%,transparent);color:var(--ok);font-weight:700;padding:2px 8px;border-radius:999px;font-size:11.5px;white-space:nowrap}
 .pulse-x{background:transparent;border:0;color:var(--mu);padding:2px 6px;font-size:15px;line-height:1}
+#net{display:inline-block;margin-left:4px;padding:1px 6px;border-radius:999px;background:color-mix(in srgb,#f59e0b 20%,var(--sf));border:1px solid color-mix(in srgb,#f59e0b 45%,var(--ln2));color:#b45309;font-size:10.5px;font-weight:700}
+#bv{display:inline-block;margin-left:4px;padding:1px 6px;border-radius:999px;background:color-mix(in srgb,var(--ac) 14%,var(--sf));border:1px solid color-mix(in srgb,var(--ac) 35%,var(--ln2));color:var(--ac);font-size:10.5px;font-weight:700;letter-spacing:.02em;vertical-align:1px}
 .nt-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .nt-head .nt-n{font-size:11px;color:var(--mu)}
 .nt-list{display:flex;flex-direction:column;gap:6px;margin:6px 0 8px}
@@ -197,7 +199,7 @@ textarea{width:100%;height:260px;font:12px/1.4 ui-monospace,Menlo,monospace;back
 </style></head>
 <body><canvas id="confettiCanvas"></canvas><div class="wrap">
 <div class="top">
- <div><h1>Weekly Schedule</h1><div class="sub">WAT · Africa/Lagos · 5:00 AM–11:00 PM default · 30-min slots</div></div>
+ <div><h1>Weekly Schedule</h1><div class="sub">WAT · Africa/Lagos · 5:00 AM–11:00 PM default · 30-min slots <span id="bv" title="App version — if this says anything other than v4, the old file is still being served">v5</span> <span id="net" style="display:none" title="No connection — everything still saves on this device">⚡ offline</span></div></div>
  <div class="tools">
   <select id="fday" title="Filter by day"></select>
   <button id="b24">Show 24h</button><button id="bfit">Wide view</button>
@@ -532,7 +534,7 @@ function repairSchedule(quiet,fill){
   };
   if(!have.length){blocks=blocks.concat(tplDay.map(mk));restored.push(FULLD[d]);continue}
   if(fill&&have.length<tplDay.length){
-   const missing=tplDay.filter(x=>!have.some(b=>b.start===x.start&&normText(b.title)===normText(x.title)));
+   const missing=tplDay.filter(x=>!have.some(b=>b.start===x.start));
    if(missing.length){blocks=blocks.concat(missing.map(mk));filled.push(FULLD[d]+" (+"+missing.length+")")}
   }
  }
@@ -732,7 +734,7 @@ function autoResetStale(){
 }
 function load(){
  try{const r=localStorage.getItem(KEY);if(r){const a=JSON.parse(r);if(Array.isArray(a)&&a.length)return normalizeList(a)}}catch(e){}
- return seed();
+ return normalizeList(seed());
 }
 function loadHistory(){
  try{const h=localStorage.getItem(HIST_KEY);if(h){const o=JSON.parse(h);if(o&&typeof o==="object")return normalizeHistory(o)}}catch(e){}
@@ -819,7 +821,7 @@ function renderPulseBanner(){
  $("pulseText").innerHTML=`<span class="streak-pill">🔥 ${streak}d active</span><span>${focusMsg}</span>`;
 }
 
-function toast(m){const t=$("toast");t.textContent=m;t.classList.add("on");clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove("on"),2400)}
+function toast(m,ms){const t=$("toast");t.textContent=m;t.classList.add("on");clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove("on"),ms||2400)}
 
 function layout(list){
  list.sort((a,b)=>a.start-b.start||a.end-b.end);
@@ -1280,8 +1282,34 @@ async function enablePush(){
  }catch(e){toast("Could not turn on notifications")}
 }
 $("bnot").onclick=enablePush;
+if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js").catch(()=>{})}
 if(hasPush()&&Notification.permission=="granted"){navigator.serviceWorker.register("/sw.js");$("bnot").textContent="\U0001F514 On";syncSoon();pullState()}
 window.addEventListener("storage",e=>{if(e.key==KEY){blocks=load();render()}if(e.key==HIST_KEY){history=loadHistory();renderCalendar()}});
+window.APP_BUILD="v5";
+
+// ---- in-app reminder: works with no connection at all ----
+function checkLocalReminder(){
+ if(document.hidden)return;
+ const now=nowMinutesWAT(),d=todayIdx();
+ const b=blocks.find(x=>x.day===d&&x.status==="Planned"&&x.start<=now&&x.start>now-3);
+ if(!b)return;
+ const k="wat-reminded:"+todayKeyWAT()+":"+b.id;
+ try{if(localStorage.getItem(k))return;localStorage.setItem(k,"1")}catch(e){}
+ const [hd]=splitT2(b.title);
+ toast("⏰ Starting now: "+hd+" — "+(b.end-now)+" min",6000);
+ try{if(navigator.vibrate)navigator.vibrate([120,80,120])}catch(e){}
+}
+setInterval(checkLocalReminder,30000);
+setTimeout(checkLocalReminder,1500);
+// ---- offline handling: everything keeps working, sync catches up later ----
+function setNet(){
+ const off=navigator.onLine===false;
+ const el=$("net");
+ if(el)el.style.display=off?"":"none";
+ document.documentElement.dataset.net=off?"off":"on";
+}
+window.addEventListener("offline",()=>{setNet();toast("⚡ Offline — your ticks and notes are still saved on this device")});
+window.addEventListener("online",()=>{setNet();try{syncPush()}catch(e){};try{pullState()}catch(e){};toast("Back online — syncing")});
+setTimeout(setNet,300);
 blocks=load();history=loadHistory();autoResetStale();runMigrations();syncMobileSections();render();autoRepairOnce();pullState();
-</script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a67d456e8ede6643',t:'MTc5NjkxNjQyMA=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a67d456e8ede6643',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body></html>
+</script></body></html>
