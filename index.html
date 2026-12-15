@@ -179,6 +179,7 @@ textarea{width:100%;height:260px;font:12px/1.4 ui-monospace,Menlo,monospace;back
 .vzone{font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--mu);padding:1px 4px}
 
 @media(max-width:640px){
+ .tools{flex-wrap:wrap;overflow-x:visible;row-gap:4px;justify-content:flex-start}
  .sec-tabs{display:flex}
  .days{grid-template-columns:1fr;margin-top:8px}
  .dchip{display:flex;align-items:center;justify-content:space-between;padding:7px 10px;text-align:left}
@@ -1273,17 +1274,19 @@ async function pullState(){try{
 }catch(e){}}
 async function enablePush(){
  if(!hasPush()){toast("Push isn\u2019t available here. On iPhone, add the app to your Home Screen first.");return}
- let k=localStorage.getItem(PK);if(!k){k=prompt("Enter your APP_KEY (the one you set on Vercel)");if(!k)return;localStorage.setItem(PK,k)}
+ let k=localStorage.getItem(PK);
+ if(!k){k=prompt("Enter your APP_KEY (the one you set on Vercel)");if(!k)return;localStorage.setItem(PK,k)}
+ else{const v=prompt("Your saved APP_KEY is in the box below — copy it if you need it (e.g. for Google Tasks), or type a new one to replace it:",k);if(v!==null&&v.trim()&&v.trim()!==k){k=v.trim();localStorage.setItem(PK,k)}}
  if(await Notification.requestPermission()!="granted"){toast("Notifications are blocked in browser settings");return}
  try{const reg=await navigator.serviceWorker.register("/sw.js"),{publicKey}=await(await fetch("/api/vapid")).json();await navigator.serviceWorker.ready;
   const sub=(await reg.pushManager.getSubscription())||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u8(publicKey)});
   const x=await fetch("/api/sync",{method:"POST",headers:{"content-type":"application/json"},body:pushBody(sub)});
-  if(x.ok){$("bnot").textContent="\U0001F514 On";toast("Notifications are on \U0001F514")}else{localStorage.removeItem(PK);toast("That app key was not accepted")}
+  if(x.ok){$("bnot").textContent="🔔 On";toast("Notifications are on 🔔")}else{localStorage.removeItem(PK);toast("That app key was not accepted")}
  }catch(e){toast("Could not turn on notifications")}
 }
 $("bnot").onclick=enablePush;
 if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js").catch(()=>{})}
-if(hasPush()&&Notification.permission=="granted"){navigator.serviceWorker.register("/sw.js");$("bnot").textContent="\U0001F514 On";syncSoon();pullState()}
+if(hasPush()&&Notification.permission=="granted"){navigator.serviceWorker.register("/sw.js");$("bnot").textContent="🔔 On";syncSoon();pullState()}
 window.addEventListener("storage",e=>{if(e.key==KEY){blocks=load();render()}if(e.key==HIST_KEY){history=loadHistory();renderCalendar()}});
 window.APP_BUILD="v5";
 
