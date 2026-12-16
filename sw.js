@@ -1,5 +1,5 @@
 // Weekly Schedule service worker — offline app shell + push notifications
-const CACHE = "wat-shell-v5";
+const CACHE = "wat-shell-v7";
 const SHELL = ["/", "/index.html", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png"];
 
 self.addEventListener("install", (e) => {
@@ -70,19 +70,33 @@ self.addEventListener("push", (e) => {
   e.waitUntil(
     self.registration.showNotification(d.title || "Schedule", {
       body: d.body || "",
-      tag: d.tag,
+      tag: d.tag || "wat",
       icon: "/icon-192.png",
       badge: "/icon-192.png",
+      // a short buzz and a timestamp so a late one is visible as late
+      vibrate: [90, 60, 90],
+      timestamp: Date.now(),
       renotify: true,
+      requireInteraction: false,
+      data: { url: d.url || "/", id: d.id || null },
     })
   );
 });
 
+// Tap a notification: focus the app if it is already open, otherwise open that block.
 self.addEventListener("notificationclick", (e) => {
-  e.notification.close();
+  const n = e.notification;
+  const data = n.data || {};
+  n.close();
   e.waitUntil(
-    clients
-      .matchAll({ type: "window", includeUncontrolled: true })
-      .then((l) => (l.length ? l[0].focus() : clients.openWindow("/")))
+    clients.matchAll({ type: "window", includeUncontrolled: true }).then((l) => {
+      const open = l.find((c) => (c.url || "").indexOf(self.registration.scope) === 0);
+      if (open) {
+        return open.focus().then((c) => {
+          if (c && data.id) c.postMessage({ openBlock: data.id });
+        });
+      }
+      return clients.openWindow(data.url || "/");
+    })
   );
 });

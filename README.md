@@ -183,6 +183,54 @@ and a toast says so. You do not need to press "New Week".
   anything, so a second phone cannot erase your ticks.
 - "New Week" remains only as a manual reset for mid-week, if you ever want one.
 
+## Notifications: timing, and what to check when one is late
+
+The sender (`/api/cron`) runs on a schedule. It looks at the blocks due in the next few minutes
+and pushes a notification for each one. Three things decide whether a notification feels on time.
+
+**1. Lead time.** A notification is due `LEAD_MIN` minutes before a block starts (default **10**)
+and stays due for `WIN_MIN` minutes (default **9**). It is never sent once the block has already
+begun. So for a 7:00 AM block, the sender fires somewhere between 6:50 and 6:58.
+
+**2. How often the sender runs.** Point cron-job.org at
+
+```
+https://life-tracker-two-gules.vercel.app/api/cron?key=YOUR_APP_KEY
+```
+
+every **5 minutes**. That is the single biggest factor. At 15 minutes the sender can miss the
+whole window and the notification never arrives at all.
+
+**3. The phone.** Android throttles background apps it thinks are idle. Fix once, per phone:
+
+- install the app to the Home Screen (Chrome menu → Add to Home screen) — installed apps get
+  better treatment than tabs
+- Settings → Apps → Chrome (or the app) → Battery → **Unrestricted**
+- Settings → Apps → Chrome → Battery → turn off "Pause app activity if unused"
+- Settings → Notifications → Chrome → make sure the site's channel is not muted or set to Silent
+- turn off Data Saver for the browser
+
+### Is the sender even alive?
+
+Open the app with notifications on. If the sender has not run for more than 20 minutes, a
+persistent bar says so and names the last run time, with a **Test now** button. Nothing is shown
+if notifications were never enabled.
+
+You can also check by hand:
+
+```
+/api/cron?key=YOUR_APP_KEY&test=1     -> sends one notification immediately
+/api/ping?key=YOUR_APP_KEY            -> { subs, beat, ageMin } — is the sender running?
+```
+
+`Test now` arriving in a second or two means the push channel is fine and the schedule is the
+problem. `Test now` arriving minutes late means the phone is delaying it — do the battery step.
+
+### Tapping a notification
+
+It opens the app straight on that block. If the app is already open, it jumps to it rather than
+opening a second window.
+
 ## Week at a glance (the heat strip)
 
 At the top of the Week tab there is now a small grid: one row per core area, one column per day.

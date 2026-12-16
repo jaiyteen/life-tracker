@@ -216,17 +216,18 @@ textarea{width:100%;height:260px;font:12px/1.4 ui-monospace,Menlo,monospace;back
 </style></head>
 <body><canvas id="confettiCanvas"></canvas><div class="wrap">
 <div class="top">
- <div><h1>Weekly Schedule</h1><div class="sub">WAT · Africa/Lagos · 5:00 AM–11:00 PM default · 30-min slots <span id="bv" title="App version — if this says anything other than v8, the old file is still being served">v8</span> <span id="net" style="display:none" title="No connection — everything still saves on this device">⚡ offline</span></div></div>
+ <div><h1>Weekly Schedule</h1><div class="sub">WAT · Africa/Lagos · 5:00 AM–11:00 PM default · 30-min slots <span id="bv" title="App version — if this says anything other than v9, the old file is still being served">v9</span> <span id="net" style="display:none" title="No connection — everything still saves on this device">⚡ offline</span></div></div>
  <div class="tools">
   <select id="fday" title="Filter by day"></select>
   <button id="b24">Show 24h</button><button id="bfit">Wide view</button>
   <button class="pri" id="badd">+ Add block</button>
-  <button id="bnot">🔔 Notifications</button><button id="bexp">Export JSON</button><button id="bimp">Import JSON</button>
+  <button id="bnot">🔔 Notifications</button><button id="btest" style="display:none" title="Send a test notification right now">Test 🔔</button><button id="bexp">Export JSON</button><button id="bimp">Import JSON</button>
   <button id="bref" style="display:none">↻ Refresh</button><button class="dng" id="brst" style="display:none">Reset to Default Schedule</button>
  </div>
 </div>
 
 <div class="pulse-banner fix-banner" id="fixbar" style="display:none"></div>
+<div class="pulse-banner fix-banner" id="pushbar" style="display:none"></div>
 <div class="pulse-banner" id="pulseBanner">
  <div class="pulse-main" id="pulseText"></div>
  <button type="button" class="pulse-x" id="pulseClose" title="Dismiss check-in">×</button>
@@ -1532,10 +1533,65 @@ async function enablePush(){
  }catch(e){toast("Could not turn on notifications")}
 }
 $("bnot").onclick=enablePush;
+
+// ---- notification delivery: is the sender alive, and is the channel fast? ----
+async function sendTestPush(){
+ const k=localStorage.getItem(PK);
+ if(!k){toast("Turn notifications on first \u2014 that saves your app key",5000);return}
+ toast("Sending a test notification\u2026",3000);
+ try{
+  const x=await fetch("/api/cron?key="+encodeURIComponent(k)+"&test=1");
+  const d=await x.json().catch(()=>({}));
+  if(!x.ok){toast("Test failed ("+x.status+") \u2014 the app key does not match Vercel",6000);return}
+  if(d.tested>0)toast("Test sent \u2014 if it does not appear within ~10s, the phone is delaying it (see battery setting)",9000);
+  else toast("No device is subscribed yet \u2014 turn notifications on again",6000);
+ }catch(e){toast("Test failed \u2014 no connection",4000)}
+}
+async function checkPushHealth(){
+ if(!hasPush()||Notification.permission!=="granted"||!localStorage.getItem(PK))return;
+ const el=$("pushbar");if(!el)return;
+ let dismissed=false;try{dismissed=sessionStorage.getItem("wat-pushbar-hide")==="1"}catch(e){}
+ if(dismissed)return;
+ let d=null;
+ try{const x=await fetch("/api/ping?key="+encodeURIComponent(localStorage.getItem(PK)));if(x.ok)d=await x.json()}catch(e){return}
+ if(!d)return;
+ const age=d.ageMin;
+ const stale=age==null||age>20;
+ const nosub=!d.subs;
+ if(!stale&&!nosub){el.style.display="none";el.innerHTML="";return}
+ const why=nosub?"No phone is subscribed any more \u2014 tap Notifications to re-link this phone."
+  :age==null?"The notification sender has never run. Point cron-job.org at /api/cron?key=\u2026"
+  :"The notification sender last ran "+age+" min ago and should run every 5. Check the cron-job.org job.";
+ el.style.display="";
+ el.innerHTML='<div class="pulse-main"><b>\ud83d\udd15 Notifications may be late</b><span class="fix-list">'+esc(why)+'</span></div>'
+  +'<div class="fix-actions"><button type="button" id="pingnow">Test now</button><button type="button" class="x" id="pingx" title="Not now">\u00d7</button></div>';
+ $("pingnow").onclick=async()=>{await sendTestPush();setTimeout(checkPushHealth,4000)};
+ $("pingx").onclick=()=>{try{sessionStorage.setItem("wat-pushbar-hide","1")}catch(e){}el.style.display="none";el.innerHTML=""};
+}
+$("btest").onclick=sendTestPush;
+if(hasPush()&&Notification.permission==="granted"){
+ const bt=$("btest");if(bt)bt.style.display="";
+ setTimeout(checkPushHealth,2500);
+ setInterval(checkPushHealth,900000);   // re-check every 15 min
+}
+// tapping a notification brings you straight to the block it was about
+if("serviceWorker" in navigator)navigator.serviceWorker.addEventListener("message",e=>{
+ const id=e.data&&e.data.openBlock;if(!id)return;
+ const b=blocks.find(x=>String(x.id)===String(id));
+ if(b)openDetail(b);
+});
+function openFromLink(){
+ try{
+  const id=new URLSearchParams(location.search).get("b");if(!id)return;
+  const b=blocks.find(x=>String(x.id)===String(id));if(!b)return;
+  openDetail(b);
+  try{window.history.replaceState(null,"",location.pathname)}catch(e){}
+ }catch(e){}
+}
 if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js").catch(()=>{})}
-if(hasPush()&&Notification.permission=="granted"){navigator.serviceWorker.register("/sw.js");$("bnot").textContent="🔔 On";syncSoon();pullState()}
+if(hasPush()&&Notification.permission=="granted"){navigator.serviceWorker.register("/sw.js");$("bnot").textContent="🔔 On";$("btest").style.display="";syncSoon();pullState()}
 window.addEventListener("storage",e=>{if(e.key==KEY){blocks=load();render()}if(e.key==HIST_KEY){history=loadHistory();renderCalendar()}});
-window.APP_BUILD="v8";
+window.APP_BUILD="v9";
 
 // ---- in-app reminder: works with no connection at all ----
 function checkLocalReminder(){
@@ -1552,6 +1608,7 @@ function checkLocalReminder(){
 setInterval(checkLocalReminder,30000);
 setInterval(()=>{try{autoResetStale()}catch(e){}},60000);
 setTimeout(checkLocalReminder,1500);
+setTimeout(openFromLink,700);
 // ---- offline handling: everything keeps working, sync catches up later ----
 function setNet(){
  const off=navigator.onLine===false;
@@ -1563,5 +1620,4 @@ window.addEventListener("offline",()=>{setNet();toast("⚡ Offline — your tick
 window.addEventListener("online",()=>{setNet();try{syncPush()}catch(e){};try{pullState()}catch(e){};toast("Back online — syncing")});
 setTimeout(setNet,300);
 blocks=load();history=loadHistory();autoResetStale();if(pruneDated())save();runMigrations();syncMobileSections();render();autoRepairOnce();pullState();
-</script><script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6a9bc4cfc946654',t:'MTc5NzM4MjY2Mw=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6a9bc4cfc946654',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
-</body></html>
+</script></body></html>
