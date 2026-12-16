@@ -182,3 +182,39 @@ and a toast says so. You do not need to press "New Week".
 - A device that has never recorded a week adopts the current one instead of wiping
   anything, so a second phone cannot erase your ticks.
 - "New Week" remains only as a manual reset for mid-week, if you ever want one.
+
+## Week at a glance (the heat strip)
+
+At the top of the Week tab there is now a small grid: one row per core area, one column per day.
+Each square is shaded by how much of that area you actually ticked that day.
+
+| Square | Meaning |
+|---|---|
+| Solid, dark | all of that area's time done |
+| Lighter | part of it done |
+| Hollow (outline only) | scheduled, but nothing ticked |
+| Dashed | nothing scheduled that day |
+| Amber underline | something there was marked Missed |
+
+This is the "where did the week actually go" view — it shows a quiet area at a glance in a way a
+percentage cannot. The table underneath (Daily core floors) stays exactly as it was.
+
+## Rescuing a missed block
+
+Open any block whose status is **Missed** and a **→ Move to next free slot** button appears.
+
+- tap it: the app finds the next genuine gap, shows you exactly which slot it found, and waits
+- **Move it here** puts the block there, back to Planned, same duration
+- **Keep as missed** changes nothing
+
+Rules: it never lands on an occupied slot, it looks at today first and then the following days,
+and it moves **this week only** — next week's template is untouched. Move the whole occurrence and
+the original slot is released; you never end up with two copies. Missing periods are remembered as
+`mv` on the block and `link` on the moved copy, and an updated export still imports cleanly.
+
+### Ticks are stamped with the week they were made in
+
+Every tick now records which week it belongs to. If a tick ever survives into a later week
+(it used to happen when the app was updated mid-week and had never stored a week), it clears
+itself on the next open instead of sitting there looking like today's work. A tick made this
+week is never touched.

@@ -142,6 +142,22 @@ textarea{width:100%;height:260px;font:12px/1.4 ui-monospace,Menlo,monospace;back
 .fc{padding:6px 0;border-radius:6px;background:var(--ln);color:var(--mu)}
 .fc.ok{background:color-mix(in srgb,#2fa36b 22%,transparent);color:#2fa36b;font-weight:700}
 .fc.ms{background:color-mix(in srgb,var(--rdv) 16%,transparent);color:var(--rdv);font-weight:700}
+/* Week heat strip: one square per area per day, darker = more actually done */
+.heat{display:grid;grid-template-columns:minmax(112px,1.7fr) repeat(7,1fr);gap:5px;margin:10px 0 4px;align-items:center}
+.ht-h{font-size:10.5px;color:var(--mu);text-align:center;font-weight:600}
+.ht-h.now{color:var(--tx);text-decoration:underline;text-underline-offset:3px}
+.ht-l{font-size:11px;color:var(--mu);text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding-right:6px}
+.ht-c{height:16px;border-radius:4px;background:var(--ln)}
+.ht-c.off{background:transparent;border:1px dashed var(--ln2)}
+.ht-c.none{background:var(--ln);border:1px solid color-mix(in srgb,hsl(var(--h) 65% 50%) 45%,transparent)}
+.ht-c.part,.ht-c.full{background:color-mix(in srgb,hsl(var(--h) 65% 46%) var(--a),var(--sf));border:1px solid color-mix(in srgb,hsl(var(--h) 65% 50%) 30%,transparent)}
+.ht-c.missed{box-shadow:inset 0 -2px 0 var(--rdv)}
+.heat-key{display:block;margin-top:2px;line-height:1.5}
+@media(max-width:640px){.heat{grid-template-columns:78px repeat(7,1fr)}.ht-l{font-size:9.5px}.ht-c{height:15px}.ht-h{font-size:9.5px}}
+.mvbtn{width:100%;padding:10px;font-weight:600}
+.mvp{margin:8px 0 2px;padding:10px 12px;border:1px solid var(--ln2);border-radius:10px;background:var(--sf);display:flex;flex-direction:column;gap:8px;font-size:13px}
+.mvp .sub{display:block;font-size:11.5px;line-height:1.45}
+.mvp-b{display:flex;gap:8px}.mvp-b button{flex:1;padding:9px}
 
 /* Calendar History & Day Breakdown */
 .cal-controls{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between;margin-top:8px}
@@ -200,7 +216,7 @@ textarea{width:100%;height:260px;font:12px/1.4 ui-monospace,Menlo,monospace;back
 </style></head>
 <body><canvas id="confettiCanvas"></canvas><div class="wrap">
 <div class="top">
- <div><h1>Weekly Schedule</h1><div class="sub">WAT · Africa/Lagos · 5:00 AM–11:00 PM default · 30-min slots <span id="bv" title="App version — if this says anything other than v4, the old file is still being served">v6</span> <span id="net" style="display:none" title="No connection — everything still saves on this device">⚡ offline</span></div></div>
+ <div><h1>Weekly Schedule</h1><div class="sub">WAT · Africa/Lagos · 5:00 AM–11:00 PM default · 30-min slots <span id="bv" title="App version — if this says anything other than v8, the old file is still being served">v8</span> <span id="net" style="display:none" title="No connection — everything still saves on this device">⚡ offline</span></div></div>
  <div class="tools">
   <select id="fday" title="Filter by day"></select>
   <button id="b24">Show 24h</button><button id="bfit">Wide view</button>
@@ -428,7 +444,8 @@ function normalizeBlock(raw){
   day,start:Math.round(start/30)*30,end:Math.round(end/30)*30,title,cat,tag,status,
   prop:!!(src.prop!==undefined?src.prop:src.proposed),
   notes:normNotes(src.notes!==undefined?src.notes:src.note),
-  date:(typeof src.date==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(src.date))?src.date:undefined
+  date:(typeof src.date==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(src.date))?src.date:undefined,
+  mv:(typeof src.mv==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(src.mv))?src.mv:undefined
  };
 }
 function normalizeList(arr){
@@ -547,9 +564,65 @@ function weekRange(){
  const start=addDaysKey(todayKeyWAT(),-t.getDay());
  return {start:start,end:addDaysKey(start,6)};
 }
+function occKey(dayIdx){return addDaysKey(weekRange().start,dayIdx)}   // this week's date for a weekday
+function movedAway(b){return !b.date&&b.mv&&b.mv===occKey(b.day)}       // this week's occurrence was moved
 function shownBlocks(){
  const w=weekRange();
- return blocks.filter(b=>!b.date||(b.date>=w.start&&b.date<=w.end));
+ return blocks.filter(b=>{
+  if(movedAway(b))return false;
+  return !b.date||(b.date>=w.start&&b.date<=w.end);
+ });
+}
+// Everything already on a given date+weekday, ignoring an occurrence that was moved away.
+function blocksOnDate(dk,di){
+ return blocks.filter(b=>{
+  if(b.date)return b.date===dk;
+  if(b.day!==di)return false;
+  if(b.mv&&b.mv===dk)return false;
+  return true;
+ });
+}
+function freeStartFor(dk,di,fromMins,dur){
+ const S=full?0:300,E=full?1440:1380;
+ const busy=blocksOnDate(dk,di).map(b=>[Math.max(b.start,S),Math.min(b.end,E)]).filter(x=>x[1]>x[0]).sort((a,z)=>a[0]-z[0]);
+ let t=Math.max(S,Math.ceil(fromMins/30)*30);
+ for(;t+dur<=E;t+=30){if(!busy.some(x=>t<x[1]&&t+dur>x[0]))return t}
+ return null;
+}
+function nextFreeSlot(dur){
+ const now=nowMinutesWAT(),ti=todayIdx(),tdk=todayKeyWAT();
+ let s=freeStartFor(tdk,ti,now+30,dur);
+ if(s!=null)return {date:tdk,day:ti,start:s};
+ for(let k=1;k<=7;k++){
+  const dk=addDaysKey(tdk,k),di=(ti+k)%7;
+  s=freeStartFor(dk,di,300,dur);
+  if(s!=null)return {date:dk,day:di,start:s};
+ }
+ return null;
+}
+let lastSlot=null;
+function offerMove(b){
+ const box=$("bmvc");if(!box||!b)return;
+ const dur=b.end-b.start,slot=nextFreeSlot(dur);
+ if(!slot){box.innerHTML=`<div class="mvp"><b>No free ${hrs(dur)} slot in the next 7 days.</b><small class="sub">Every hour is taken \u2014 edit the block instead of moving it.</small></div>`;return}
+ lastSlot=slot;
+ box.innerHTML=`<div class="mvp"><b>${FULLD[slot.day]} ${fmt(slot.start)}\u2013${fmt(slot.start+dur)}</b><small class="sub">free \u00b7 moves this week only \u2014 next ${FULLD[b.day]} stays exactly as it is</small><div class="mvp-b"><button type="button" class="pri" id="bmvok">Move it here</button><button type="button" id="bmvno">Keep as missed</button></div></div>`;
+}
+function doMove(b,slot){
+ if(!b||!slot)return;
+ const dur=b.end-b.start;
+ if(b.date){
+  b.date=slot.date;b.day=slot.day;b.start=slot.start;b.end=slot.start+dur;b.status="Planned";
+ }else{
+  blocks.push({id:uid(),day:slot.day,start:slot.start,end:slot.start+dur,title:b.title,cat:b.cat,tag:b.tag,
+   status:"Planned",prop:!!b.prop,notes:(b.notes||[]).map(n=>({id:uid(),t:n.t,at:Date.now(),done:false})),
+   date:slot.date,link:b.id});
+  b.mv=occKey(b.day);
+  b.status="Planned";
+ }
+ save();render();
+ if($("bd").open)$("bd").close();
+ toast("Moved to "+FULLD[slot.day]+" "+fmt(slot.start)+"\u2013"+fmt(slot.start+dur)+" \u2014 this week only",4000);
 }
 let SHOWN=[];
 function pruneDated(){
@@ -804,6 +877,25 @@ function save(){
  try{localStorage.setItem(KEY,JSON.stringify(blocks))}catch(e){}syncSoon();
  recordDateSnapshot(todayKeyWAT());
 }
+const STAMP_KEY="wat-status-stamp";
+function loadStamp(){try{const r=localStorage.getItem(STAMP_KEY);const o=r?JSON.parse(r):null;return o&&typeof o==="object"?o:{}}catch(e){return{}}}
+function saveStamp(o){try{localStorage.setItem(STAMP_KEY,JSON.stringify(o))}catch(e){}}
+function stampStatus(id){const o=loadStamp();o[id]=weekRange().start;saveStamp(o)}
+// A tick belongs to the week it was made in. Every tick carries the week start it was
+// set in; on any later week it clears itself even if the coarse week key was never written
+// (which is how a carried-over tick survived an upgrade).
+function resetStampedStale(){
+ const wk=weekRange().start,st=loadStamp(),live={};let n=0,changed=false;
+ blocks.forEach(b=>{
+  live[b.id]=1;
+  if(!b.status||b.status==="Planned"){if(st[b.id]){delete st[b.id];changed=true}return}
+  if(!st[b.id]){st[b.id]=wk;changed=true;return}   // no stamp yet: adopt, never wipe
+  if(st[b.id]!==wk){b.status="Planned";delete st[b.id];n++;changed=true}
+ });
+ Object.keys(st).forEach(k=>{if(!live[k]){delete st[k];changed=true}});
+ if(changed)saveStamp(st);
+ return n;
+}
 function autoResetStale(){
  // Statuses belong to a week. When the week changes, every tick returns to Planned.
  // Storage holds the week we are in; a device that has never recorded one adopts the
@@ -816,10 +908,11 @@ function autoResetStale(){
   try{localStorage.setItem("wat-status-week",wk)}catch(e){}
  }else if(stored!==wk){
   let n=0;
-  blocks.forEach(b=>{if(b.status&&b.status!=="Planned"){b.status="Planned";n++}});
+  blocks.forEach(b=>{if(b.status&&b.status!=="Planned"){b.status="Planned";n++}if(b.mv)delete b.mv});
   try{
    localStorage.setItem("wat-status-week",wk);
    localStorage.setItem("wat-last-day",todayKeyWAT());
+   localStorage.removeItem(STAMP_KEY);
   }catch(e){}
   const pruned=pruneDated();
   save();render();
@@ -835,8 +928,11 @@ function autoResetStale(){
   if(last&&last<today){try{recordDateSnapshot(last)}catch(e){}}
   try{localStorage.setItem("wat-last-day",today)}catch(e){}
  }
+ let sn=0;
+ try{sn=resetStampedStale()}catch(e){}
+ if(sn){save();render();toast("New week started \u2014 everything is back to Planned",4000)}
  if(pruneDated()){save();render()}
- return 0;
+ return sn;
 }
 
 function load(){
@@ -1174,7 +1270,9 @@ function openDetail(b){
  const c=CATS[b.cat]||CATS.buffer,[hd,dt]=splitT2(b.title);
  $("bdh").style.setProperty("--h",c[1]);
  $("bdh").innerHTML=`<b>${esc(hd)}</b><small>${FULLD[b.day]}${b.date?" "+b.date+" (one-off)":""} · ${fmt(b.start)}–${fmt(b.end)} (${hrs(b.end-b.start)}) · ${c[0]}</small>`;
- $("bdb").innerHTML=statusBar(b)+`<div class="bd-sec">Do now</div><p class="bd-do">${esc(dt||hd)}</p>`
+ $("bdb").innerHTML=statusBar(b)
+  +(b.status==="Missed"?`<div class="bd-sec">Rescue it</div><div id="bmvc"><button type="button" class="pri mvbtn" id="bmv">\u2192 Move to next free slot</button></div>`:"")
+  +`<div class="bd-sec">Do now</div><p class="bd-do">${esc(dt||hd)}</p>`
   +`<div class="bd-sec nt-head" style="padding-top:6px;margin-top:16px"><b>Notes${(b.notes&&b.notes.length)?" ("+b.notes.filter(n=>!n.done).length+" open of "+b.notes.length+")":""}</b><small class="nt-n">${(b.notes&&b.notes.length)?"tick when done":"plan what you’ll do here"}</small></div>`+notesHtml(b)
   +`<div class="bd-sec rd rdl" style="padding-top:6px;margin-top:16px"><b>Avoid right now</b></div><ul class="av">${avoidList(b).map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`;
  curId=b.id;
@@ -1290,12 +1388,17 @@ function statusBar(b){curId=b.id;return`<div class="bd-sec">Status</div><div cla
 $("bdb").addEventListener("click",e=>{
  const s=e.target.closest("[data-s]");if(!s)return;
  const b=blocks.find(x=>x.id==curId);if(!b)return;
- b.status=s.dataset.s;save();render();$("bd").close();
+ b.status=s.dataset.s;try{stampStatus(b.id)}catch(e){}save();render();$("bd").close();
  if(b.status=="Done"){launchConfetti();toast("Marked done ✓ — Nice work!")}
  else if(b.status=="Missed"){toast("Logged as missed ✕ — Signal for review, not a setback")}
  else{toast("Back to planned")}
 });
 $("bde").onclick=()=>{const b=blocks.find(x=>x.id==curId);if(b){$("bd").close();openEdit(b)}};
+document.addEventListener("click",e=>{
+ if(e.target.closest("#bmv")){e.preventDefault();offerMove(blocks.find(x=>x.id===curId));return}
+ if(e.target.closest("#bmvok")){e.preventDefault();doMove(blocks.find(x=>x.id===curId),lastSlot);lastSlot=null;return}
+ if(e.target.closest("#bmvno")){e.preventDefault();lastSlot=null;refreshDetail();return}
+});
 // notes: add / toggle / delete inside the block detail dialog
 document.addEventListener("click",e=>{
  if(e.target.id==="ntBtn"){e.preventDefault();addNoteFromBox();return}
@@ -1316,6 +1419,23 @@ document.addEventListener("keydown",e=>{
 });
 
 $("bdd").onclick=()=>{const t=$("bdd");if(!delArm){delArm=true;t.textContent="Tap again to delete";setTimeout(()=>{delArm=false;t.textContent="Delete −"},3000);return}delArm=false;t.textContent="Delete −";blocks=blocks.filter(x=>x.id!=curId);save();render();$("bd").close();toast("Block deleted")};
+function heatHtml(vis){
+ const ti=todayIdx();
+ let h=`<h4>Week at a glance</h4><div class="heat"><div></div>`+DAYS.map((n,d)=>`<div class="ht-h${d===ti?" now":""}">${n}</div>`).join("");
+ CORE.forEach(c=>{
+  h+=`<div class="ht-l">${esc(CATS[c][0])}</div>`;
+  for(let d=0;d<7;d++){
+   let p=0,q=0,ms=0;
+   vis.forEach(b=>{if(b.day==d&&b.cat===c){const x=b.end-b.start;p+=x;if(b.status==="Done")q+=x;else if(b.status==="Missed")ms+=x}});
+   if(!p){h+=`<div class="ht-c off" title="${esc(CATS[c][0])} \u00b7 ${FULLD[d]} \u00b7 nothing scheduled"></div>`;continue}
+   const ratio=q/p,a=Math.round((22+ratio*78))+"%";
+   const cls="ht-c "+(ratio>=0.999?"full":ratio>0?"part":"none")+(q===0&&ms?" missed":"");
+   h+=`<div class="${cls}" style="--h:${CATS[c][1]};--a:${a}" title="${esc(CATS[c][0])} \u00b7 ${FULLD[d]} \u00b7 ${q?Math.round(q):0} of ${p} min done"></div>`;
+  }
+ });
+ h+=`</div><small class="sub heat-key">Darker = more of that area actually done that day. Hollow = scheduled, nothing ticked. Dashed = nothing scheduled. Amber underline = missed.</small>`;
+ return h;
+}
 function renderSummary(){
  const H2=m=>(+(m/60).toFixed(1))+"h";
  const vis=shownBlocks();
@@ -1329,7 +1449,7 @@ function renderSummary(){
  g+=`<b class="fl">Floors met</b>`+dn.map(n=>`<b>${n}/5</b>`).join("")+`</div>`;
  const cats=Object.keys(CATS).map(k=>[CATS[k][0],agg(b=>b.cat==k)]).filter(x=>x[1].p).map(x=>row(x[0],x[1])).join("");
  const days=DAYS.map((n,d)=>row(FULLD[d],agg(b=>b.day==d))).join("");
- $("wkb").innerHTML=`<p class="wk-top"><b>${Math.round(T.p?T.d/T.p*100:0)}%</b> of planned hours done · ${nd} blocks done · ${nm} missed · ${np} still planned · core floors <b>${tot}/35</b></p><small class="sub">Green = done, amber = missed (signal), grey = still planned.</small><h4>Daily core floors (30+ min done)</h4>${g}<h4>By category</h4>${cats}<h4>By day</h4>${days}`;
+ $("wkb").innerHTML=`<p class="wk-top"><b>${Math.round(T.p?T.d/T.p*100:0)}%</b> of planned hours done · ${nd} blocks done · ${nm} missed · ${np} still planned · core floors <b>${tot}/35</b></p><small class="sub">Green = done, amber = missed (signal), grey = still planned.</small>${heatHtml(vis)}<h4>Daily core floors (30+ min done)</h4>${g}<h4>By category</h4>${cats}<h4>By day</h4>${days}`;
 }
 function avoidList(b){
  const t=b.title.toLowerCase(),c=b.cat,e=b.start<420;
@@ -1369,7 +1489,7 @@ $("grid").addEventListener("mouseleave",()=>tipEl.classList.remove("on"));
 var PK="wat-push-key",pt;
 const hasPush=()=>"serviceWorker" in navigator&&"PushManager" in window&&window.Notification;
 function u8(s){const p="=".repeat((4-s.length%4)%4),r=atob((s+p).replace(/-/g,"+").replace(/_/g,"/"));return Uint8Array.from(r,c=>c.charCodeAt(0))}
-function pushBody(sub){return JSON.stringify({key:localStorage.getItem(PK),sub,updatedAt:Date.now(),history,blocks:blocks.map(b=>{const[h,d]=splitT2(b.title);return{id:b.id,day:b.day,start:b.start,end:b.end,title:h,cat:b.cat,tag:b.tag,status:b.status||"Planned",prop:!!b.prop,notes:b.notes||[],date:b.date||null,body:fmt(b.start)+"\u2013"+fmt(b.end)+(d?" \u00b7 "+d:"")+" \u00b7 Avoid: "+avoidList(b)[0]}})})}
+function pushBody(sub){return JSON.stringify({key:localStorage.getItem(PK),sub,updatedAt:Date.now(),history,blocks:blocks.map(b=>{const[h,d]=splitT2(b.title);return{id:b.id,day:b.day,start:b.start,end:b.end,title:h,cat:b.cat,tag:b.tag,status:b.status||"Planned",prop:!!b.prop,notes:b.notes||[],date:b.date||null,mv:b.mv||null,body:fmt(b.start)+"\u2013"+fmt(b.end)+(d?" \u00b7 "+d:"")+" \u00b7 Avoid: "+avoidList(b)[0]}})})}
 async function syncPush(){try{if(!hasPush()||Notification.permission!="granted"||!localStorage.getItem(PK))return;const reg=await navigator.serviceWorker.ready,sub=await reg.pushManager.getSubscription();if(!sub)return;const x=await fetch("/api/sync",{method:"POST",headers:{"content-type":"application/json"},body:pushBody(sub)});if(x.ok)localStorage.setItem("wat-sync-ts",String(Date.now()))}catch(e){}}
 function syncSoon(){clearTimeout(pt);pt=setTimeout(syncPush,1500)}
 async function pullState(){try{
@@ -1415,7 +1535,7 @@ $("bnot").onclick=enablePush;
 if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js").catch(()=>{})}
 if(hasPush()&&Notification.permission=="granted"){navigator.serviceWorker.register("/sw.js");$("bnot").textContent="🔔 On";syncSoon();pullState()}
 window.addEventListener("storage",e=>{if(e.key==KEY){blocks=load();render()}if(e.key==HIST_KEY){history=loadHistory();renderCalendar()}});
-window.APP_BUILD="v6";
+window.APP_BUILD="v8";
 
 // ---- in-app reminder: works with no connection at all ----
 function checkLocalReminder(){
@@ -1443,4 +1563,5 @@ window.addEventListener("offline",()=>{setNet();toast("⚡ Offline — your tick
 window.addEventListener("online",()=>{setNet();try{syncPush()}catch(e){};try{pullState()}catch(e){};toast("Back online — syncing")});
 setTimeout(setNet,300);
 blocks=load();history=loadHistory();autoResetStale();if(pruneDated())save();runMigrations();syncMobileSections();render();autoRepairOnce();pullState();
-</script></body></html>
+</script><script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6a9bc4cfc946654',t:'MTc5NzM4MjY2Mw=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6a9bc4cfc946654',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
+</body></html>
