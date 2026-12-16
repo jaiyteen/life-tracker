@@ -200,11 +200,11 @@ textarea{width:100%;height:260px;font:12px/1.4 ui-monospace,Menlo,monospace;back
 </style></head>
 <body><canvas id="confettiCanvas"></canvas><div class="wrap">
 <div class="top">
- <div><h1>Weekly Schedule</h1><div class="sub">WAT · Africa/Lagos · 5:00 AM–11:00 PM default · 30-min slots <span id="bv" title="App version — if this says anything other than v4, the old file is still being served">v5</span> <span id="net" style="display:none" title="No connection — everything still saves on this device">⚡ offline</span></div></div>
+ <div><h1>Weekly Schedule</h1><div class="sub">WAT · Africa/Lagos · 5:00 AM–11:00 PM default · 30-min slots <span id="bv" title="App version — if this says anything other than v4, the old file is still being served">v6</span> <span id="net" style="display:none" title="No connection — everything still saves on this device">⚡ offline</span></div></div>
  <div class="tools">
   <select id="fday" title="Filter by day"></select>
   <button id="b24">Show 24h</button><button id="bfit">Wide view</button>
-  <button class="pri" id="badd" style="display:none">+ Add block</button>
+  <button class="pri" id="badd">+ Add block</button>
   <button id="bnot">🔔 Notifications</button><button id="bexp">Export JSON</button><button id="bimp">Import JSON</button>
   <button id="bref" style="display:none">↻ Refresh</button><button class="dng" id="brst" style="display:none">Reset to Default Schedule</button>
  </div>
@@ -268,7 +268,18 @@ textarea{width:100%;height:260px;font:12px/1.4 ui-monospace,Menlo,monospace;back
   <label>End</label><select id="f_e"></select>
   <label>Tag</label><select id="f_g"><option value="anchor">Confirmed Anchor</option><option value="floor">30m Daily Floor</option><option value="buffer">Buffer / Open</option></select>
   <label>Status</label><select id="f_st"><option>Planned</option><option>Done</option><option>Missed</option></select>
-  <label>Proposed</label><label><input type="checkbox" id="f_p"> Proposed / Editable</label></div>
+  <label>Proposed</label><label><input type="checkbox" id="f_p"> Proposed / Editable</label>
+  <label id="f_durLbl">Runs for</label>
+  <select id="f_dur">
+   <option value="always">Every week (template)</option>
+   <option value="today">Just today (one-off)</option>
+   <option value="days">A number of days</option>
+   <option value="weeks">A number of weeks</option>
+   <option value="months">A number of months</option>
+  </select>
+  <label id="f_numLbl" style="display:none">How many</label>
+  <input type="number" id="f_num" min="1" max="60" value="2" style="display:none">
+ </div>
  <div class="err" id="ferr"></div>
  <div class="btns"><button class="dng" id="fdel">Delete</button><button id="fdup">Duplicate</button><button id="fcan">Cancel</button><button class="pri" id="fsave">Save</button></div>
 </dialog>
@@ -416,7 +427,8 @@ function normalizeBlock(raw){
   id:(typeof src.id==="string"&&src.id)?src.id:uid(),
   day,start:Math.round(start/30)*30,end:Math.round(end/30)*30,title,cat,tag,status,
   prop:!!(src.prop!==undefined?src.prop:src.proposed),
-  notes:normNotes(src.notes!==undefined?src.notes:src.note)
+  notes:normNotes(src.notes!==undefined?src.notes:src.note),
+  date:(typeof src.date==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(src.date))?src.date:undefined
  };
 }
 function normalizeList(arr){
@@ -467,6 +479,34 @@ function normalizeHistory(h){
  return out;
 }
 
+// click an empty slot (desktop grid or mobile timeline) to create an activity there
+function slotFromPoint(cell,clientX){
+ const rect=cell.getBoundingClientRect();
+ const S=+(cell.dataset.s||300);
+ let slot=Math.floor((clientX-rect.left)/CW);
+ slot=Math.max(0,Math.min(Math.round((1440-S)/30)-1,slot));
+ return S+slot*30;
+}
+document.addEventListener("click",e=>{
+ const hc=e.target.closest(".hc");
+ if(hc&&!e.target.closest(".blk")){
+  const day=+hc.dataset.d,start=slotFromPoint(hc,e.clientX);
+  if(blocks.some(b=>b.day===day&&b.start<start+30&&b.end>start)){toast("That slot is already taken");return}
+  openEdit({title:"",cat:"skills",day:day,start:start,end:Math.min(1440,start+60),tag:"floor",status:"Planned",prop:false},true);
+  return;
+ }
+ const vr=e.target.closest(".vrow");
+ if(vr&&!e.target.closest(".vblk")){
+  const gridEl=document.querySelector(".vgrid");
+  const day=gridEl&&gridEl.dataset.d!==undefined?+gridEl.dataset.d:todayIdx();
+  const S=full?0:300;
+  const start=S+(+vr.dataset.slot)*30;
+  if(!isFinite(start))return;
+  if(blocks.some(b=>b.day===day&&b.start<start+30&&b.end>start)){toast("That slot is already taken");return}
+  openEdit({title:"",cat:"skills",day:day,start:start,end:Math.min(1440,start+60),tag:"floor",status:"Planned",prop:false},true);
+ }
+});
+
 // ---- one-time data migrations (run once per device) ----
 const MIGRATIONS=[
  {id:"2026-12-wed20-wealthiq",run(){
@@ -497,6 +537,46 @@ function weekDateKeyForDay(d){
 function snapForDay(d){
  const snap=history[weekDateKeyForDay(d)];
  return snap&&Array.isArray(snap.blocks)?snap:null;
+}
+
+// ---------- date-scoped activities ----------
+function addDaysKey(dk,n){const d=new Date(dk+"T12:00:00");d.setDate(d.getDate()+n);return dateKeyFromDate(d)}
+function weekdayOfKey(dk){return new Date(dk+"T12:00:00").getDay()}
+function weekRange(){
+ const t=new Date(todayKeyWAT()+"T12:00:00");
+ const start=addDaysKey(todayKeyWAT(),-t.getDay());
+ return {start:start,end:addDaysKey(start,6)};
+}
+function shownBlocks(){
+ const w=weekRange();
+ return blocks.filter(b=>!b.date||(b.date>=w.start&&b.date<=w.end));
+}
+let SHOWN=[];
+function pruneDated(){
+ let n=0;
+ blocks=blocks.filter(b=>{
+  if(!b.date)return true;
+  if(b.date>=addDaysKey(todayKeyWAT(),-1))return true;
+  n++;return false;
+ });
+ return n;
+}
+function occurrenceDates(mode,num,dayIdx,startMins){
+ const today=todayKeyWAT();
+ if(mode==="today")return [today];
+ if(mode==="days"){
+  const out=[];
+  for(let k=0;k<Math.max(1,num);k++)out.push(addDaysKey(today,k));
+  return out;
+ }
+ const first=new Date(today+"T12:00:00");
+ let delta=(dayIdx-first.getDay()+7)%7;
+ if(delta===0&&startMins<nowMinutesWAT()-60)delta=7;
+ first.setDate(first.getDate()+delta);
+ const weeks=mode==="months"?Math.round(Math.max(1,num)*4.345):Math.max(1,num);
+ const out=[];
+ for(let k=0;k<weeks;k++){const d=new Date(first);d.setDate(first.getDate()+7*k);out.push(dateKeyFromDate(d))}
+ return out;
 }
 function repairSchedule(quiet,fill){
  const beforeCats=blocks.map(b=>b.cat);
@@ -725,14 +805,40 @@ function save(){
  recordDateSnapshot(todayKeyWAT());
 }
 function autoResetStale(){
- const today=todayKeyWAT();let last=null;
- try{last=localStorage.getItem("wat-last-day");localStorage.setItem("wat-last-day",today)}catch(e){}
- if(!last||last>=today)return;
- const from=new Date(last+"T12:00:00"),to=new Date(today+"T12:00:00"),stale=new Set();
- for(let d=new Date(from);d<to;d.setDate(d.getDate()+1))stale.add(d.getDay());
- blocks.forEach(b=>{if(stale.has(b.day))b.status="Planned"});
- save();
+ // Statuses belong to a week. When the week changes, every tick returns to Planned.
+ // Storage holds the week we are in; a device that has never recorded one adopts the
+ // current week instead of wiping ticks (so a second phone cannot erase the first).
+ const wk=weekRange().start;
+ let stored=null;
+ try{stored=localStorage.getItem("wat-status-week")}catch(e){}
+
+ if(!stored){
+  try{localStorage.setItem("wat-status-week",wk)}catch(e){}
+ }else if(stored!==wk){
+  let n=0;
+  blocks.forEach(b=>{if(b.status&&b.status!=="Planned"){b.status="Planned";n++}});
+  try{
+   localStorage.setItem("wat-status-week",wk);
+   localStorage.setItem("wat-last-day",todayKeyWAT());
+  }catch(e){}
+  const pruned=pruneDated();
+  save();render();
+  if(n||pruned)toast("New week started \u2014 everything is back to Planned",4000);
+  return n;
+ }
+
+ // same week: keep history for the day we left, and drop expired one-offs
+ const today=todayKeyWAT();
+ let last=null;
+ try{last=localStorage.getItem("wat-last-day")}catch(e){}
+ if(last!==today){
+  if(last&&last<today){try{recordDateSnapshot(last)}catch(e){}}
+  try{localStorage.setItem("wat-last-day",today)}catch(e){}
+ }
+ if(pruneDated()){save();render()}
+ return 0;
 }
+
 function load(){
  try{const r=localStorage.getItem(KEY);if(r){const a=JSON.parse(r);if(Array.isArray(a)&&a.length)return normalizeList(a)}}catch(e){}
  return normalizeList(seed());
@@ -802,7 +908,7 @@ function computeStreak(){
   const dk=dateKeyFromDate(d);
   const snap=history[dk];
   const dayIdx=d.getDay();
-  const floors=snap?snap.floorsMet:CORE.filter(c=>blocks.filter(b=>b.day==dayIdx&&b.cat==c&&b.status=="Done").reduce((s,b)=>s+(b.end-b.start),0)>=30).length;
+  const floors=snap?snap.floorsMet:CORE.filter(c=>shownBlocks().filter(b=>b.day==dayIdx&&b.cat==c&&b.status=="Done").reduce((s,b)=>s+(b.end-b.start),0)>=30).length;
   if(floors>=1)streak++;
   else if(i>0)break;
  }
@@ -811,8 +917,9 @@ function computeStreak(){
 
 function renderPulseBanner(){
  const td=todayIdx(),nowM=nowMinutesWAT();
- const cur=blocks.find(b=>b.day==td&&b.start<=nowM&&b.end>nowM);
- const next=blocks.filter(b=>b.day==td&&b.start>nowM).sort((a,z)=>a.start-z.start)[0];
+ const src=shownBlocks();
+ const cur=src.find(b=>b.day==td&&b.start<=nowM&&b.end>nowM);
+ const next=src.filter(b=>b.day==td&&b.start>nowM).sort((a,z)=>a.start-z.start)[0];
  const streak=computeStreak();
  const focusMsg=cur
   ?`<b>Now (${fmt(nowM)} WAT):</b> ${esc(splitT2(cur.title)[0])} <span class="sub">(${Math.max(1,cur.end-nowM)}m left)</span>`
@@ -859,11 +966,11 @@ function scrollToCurrentTime(force){
 function renderVerticalDay(d,S,E,nowM){
  const curSlot=Math.floor((Math.max(S,Math.min(E-30,nowM))-S)/30);
  const zDay=ZONES.filter(z=>z.day==d);
- let out=`<div class="vgrid">`;
+ let out=`<div class="vgrid" data-d="${d}">`;
  for(let m=S,idx=0;m<E;m+=30,idx++){
   const slotStart=m,slotEnd=m+30;
   const isNow=d==todayIdx()&&idx===curSlot;
-  const starting=blocks.filter(b=>b.day==d&&b.start>=slotStart&&b.start<slotEnd).sort((a,z)=>a.start-z.start||a.end-z.end);
+  const starting=SHOWN.filter(b=>b.day==d&&b.start>=slotStart&&b.start<slotEnd).sort((a,z)=>a.start-z.start||a.end-z.end);
   const activeZones=zDay.filter(z=>z.start===slotStart||(idx===0&&z.start<slotStart&&z.end>slotStart));
   const zHtml=activeZones.map(z=>`<div class="vzone">${esc(z.label)}</div>`).join("");
   const bHtml=starting.map(b=>{
@@ -880,6 +987,7 @@ function renderVerticalDay(d,S,E,nowM){
 
 function render(){
  const S=full?0:300,E=full?1440:1380,td=todayIdx(),nowM=nowMinutesWAT(),isMob=innerWidth<=640;
+ SHOWN=shownBlocks();
  const days=fDay=="all"?[0,1,2,3,4,5,6]:[+fDay];
  $("b24").textContent=full?"Show 5 AM–11 PM":"Show 24h";
  $("qtarget").textContent=FULLD[qDay()];
@@ -891,12 +999,12 @@ function render(){
 
  // stats (active day only on mobile)
  const pl={},dn={};Object.keys(CATS).forEach(c=>{pl[c]=0;dn[c]=0});
- blocks.forEach(b=>{const m=b.end-b.start;pl[b.cat]+=m;if(b.status=="Done")dn[b.cat]+=m});
+ SHOWN.forEach(b=>{const m=b.end-b.start;pl[b.cat]+=m;if(b.status=="Done")dn[b.cat]+=m});
  let tf=0;
  const activeFloorDay=qDay();
- const ds=[];for(let d=0;d<7;d++){let n=0;CORE.forEach(c=>{let q=0;blocks.forEach(b=>{if(b.day==d&&b.cat==c&&b.status=="Done")q+=b.end-b.start});if(q>=30)n++});tf+=n;
+ const ds=[];for(let d=0;d<7;d++){let n=0;CORE.forEach(c=>{let q=0;SHOWN.forEach(b=>{if(b.day==d&&b.cat==c&&b.status=="Done")q+=b.end-b.start});if(q>=30)n++});tf+=n;
   if(!isMob||d===activeFloorDay){
-   const dots=CORE.map(c=>{let p=0,q=0;blocks.forEach(b=>{if(b.day==d&&b.cat==c){p+=b.end-b.start;if(b.status=="Done")q+=b.end-b.start}});return`<span class="dot ${q>=30?"d":p>=30?"p":""}" style="--h:${CATS[c][1]}" title="${CATS[c][0]}"></span>`}).join("");
+   const dots=CORE.map(c=>{let p=0,q=0;SHOWN.forEach(b=>{if(b.day==d&&b.cat==c){p+=b.end-b.start;if(b.status=="Done")q+=b.end-b.start}});return`<span class="dot ${q>=30?"d":p>=30?"p":""}" style="--h:${CATS[c][1]}" title="${CATS[c][0]}"></span>`}).join("");
    ds.push(`<div class="dchip${d==td?" today":""}"><b>${isMob?FULLD[d]:DAYS[d]} ${n}/5</b><div class="dots">${dots}</div></div>`);
   }
  }
@@ -904,7 +1012,7 @@ function render(){
  renderSummary();
  renderCalendar();
 
- $("cards").innerHTML=CORE.map(c=>{let p=0,q=0;const d=qDay();blocks.forEach(b=>{if(b.day==d&&b.cat==c){p+=b.end-b.start;if(b.status=="Done")q+=b.end-b.start}});
+ $("cards").innerHTML=CORE.map(c=>{let p=0,q=0;const d=qDay();SHOWN.forEach(b=>{if(b.day==d&&b.cat==c){p+=b.end-b.start;if(b.status=="Done")q+=b.end-b.start}});
   return`<div class="card" style="--h:${CATS[c][1]}"><b>${CATS[c][0]}</b><small>Week: ${hrs(pl[c])} planned · ${hrs(dn[c])} done</small><small>${DAYS[d]}: ${q}m done of ${p}m planned</small></div>`}).join("")+
   `<div class="card" style="--h:215"><b>Weekly floors</b><small>${tf}/35 core floors done</small><small>Other: ${["ministry","class","church","buffer"].map(c=>CATS[c][0].split(" ")[0]+" "+hrs(pl[c])).join(" · ")}</small></div>`;
 
@@ -931,7 +1039,7 @@ function render(){
  h+=`</div>`;
  const weekH=Math.max(64,Math.floor((availH-30)/days.length));
  days.forEach(d=>{
-  const vis=blocks.filter(b=>b.day==d&&b.end>S&&b.start<E).map(b=>({...b,start:Math.max(b.start,S),end:Math.min(b.end,E),os:b.start,oe:b.end}));
+  const vis=SHOWN.filter(b=>b.day==d&&b.end>S&&b.start<E).map(b=>({...b,start:Math.max(b.start,S),end:Math.min(b.end,E),os:b.start,oe:b.end}));
   const zh=ZONES.filter(z=>z.day==d&&z.end>S&&z.start<E).map(z=>{const a=Math.max(z.start,S),e2=Math.min(z.end,E);return`<div class="zone" style="left:${(a-S)/30*CW}px;width:${(e2-a)/30*CW}px" title="${z.label}">${z.label}</div>`}).join("");
   const cls=b=>{const c=CATS[b.cat]||CATS.buffer;return{c,k:`${c[3]?" k":""}${b.status=="Done"?" done":b.status=="Missed"?" missed":""}${fCat&&fCat!=b.cat?" dim":""}${selId==b.id?" sel":""}`}};
   let rowH,inner="";
@@ -953,21 +1061,37 @@ function render(){
  scrollToCurrentTime(false);
 }
 const CW0=(W,N)=>fit?Math.max(W<640?52:24,(W-78)/N):64;
-function showInfo(b){const c=CATS[b.cat]||CATS.buffer;$("info").innerHTML=`<b>${esc(b.title)}</b> <small>· ${FULLD[b.day]} ${fmt(b.start)}–${fmt(b.end)} (${hrs(b.end-b.start)}) · ${c[0]}${b.tag==="anchor"?" · ★ Anchor":""}${b.prop?" · Proposed":""}${b.status=="Done"?" · Done":b.status=="Missed"?" · Missed":""}${(b.notes&&b.notes.filter(n=>!n.done).length)?" · 📝 "+b.notes.filter(n=>!n.done).length+" open":""}</small>`}
+function showInfo(b){const c=CATS[b.cat]||CATS.buffer;$("info").innerHTML=`<b>${esc(b.title)}</b> <small>· ${FULLD[b.day]} ${fmt(b.start)}–${fmt(b.end)} (${hrs(b.end-b.start)}) · ${c[0]}${b.tag==="anchor"?" · ★ Anchor":""}${b.date?" · 📅 "+b.date+" only":""}${b.prop?" · Proposed":""}${b.status=="Done"?" · Done":b.status=="Missed"?" · Missed":""}${(b.notes&&b.notes.filter(n=>!n.done).length)?" · 📝 "+b.notes.filter(n=>!n.done).length+" open":""}</small>`}
 const qDay=()=>fDay=="all"?todayIdx():+fDay;
 
 // editor
 function fillSel(id,arr){$(id).innerHTML=arr.map(a=>`<option value="${a[0]}">${a[1]}</option>`).join("")}
-function openEdit(b,isNew){
- edId=isNew?null:b.id;$("dt").textContent=isNew?"Add block":"Edit block";
- $("f_t").value=b.title;$("f_c").value=b.cat;$("f_d").value=b.day;$("f_s").value=b.start;$("f_e").value=b.end;$("f_g").value=b.tag;$("f_st").value=b.status;$("f_p").checked=!!b.prop;
- $("fdel").style.display=isNew?"none":"";$("fdup").style.display="none";$("ferr").textContent="";$("dlg").showModal();
+function syncDurInputs(){
+ const m=$("f_dur").value,need=(m==="days"||m==="weeks"||m==="months");
+ $("f_numLbl").style.display=need?"":"none";
+ $("f_num").style.display=need?"":"none";
 }
-function readForm(){return{title:$("f_t").value.trim()||"Untitled",cat:$("f_c").value,day:+$("f_d").value,start:+$("f_s").value,end:+$("f_e").value,tag:$("f_g").value,status:$("f_st").value,prop:$("f_p").checked}}
+function openEdit(b,isNew){
+ edId=isNew?null:b.id;$("dt").textContent=isNew?"Add activity":"Edit block";
+ $("f_t").value=b.title;$("f_c").value=b.cat;$("f_d").value=b.day;$("f_s").value=b.start;$("f_e").value=b.end;$("f_g").value=b.tag;$("f_st").value=b.status;$("f_p").checked=!!b.prop;
+ $("f_durLbl").style.display=isNew?"":"none";$("f_dur").style.display=isNew?"":"none";
+ $("f_dur").value=b.date?"today":"always";syncDurInputs();
+ $("fdel").style.display=isNew?"none":"";$("fdup").style.display="none";$("ferr").textContent="";
+ if(!$("dlg").open)$("dlg").showModal();
+ $("f_t").focus();
+}
+function readForm(){return{title:$("f_t").value.trim()||"Untitled",cat:$("f_c").value,day:+$("f_d").value,start:+$("f_s").value,end:+$("f_e").value,tag:$("f_g").value,status:$("f_st").value,prop:$("f_p").checked,dur:$("f_dur").value,num:+$("f_num").value||1}}
 function commit(dup){
  const f=readForm();if(f.end<=f.start){$("ferr").textContent="End time must be after start time.";return}
- if(edId&&!dup){const b=blocks.find(x=>x.id==edId);Object.assign(b,f)}else blocks.push({id:uid(),notes:[],...f});
- save();render();$("dlg").close();toast(dup?"Block duplicated":"Saved");
+ const base={title:f.title,cat:f.cat,start:f.start,end:f.end,tag:f.tag,status:f.status,prop:f.prop};
+ if(edId&&!dup){const b=blocks.find(x=>x.id==edId);Object.assign(b,base);save();render();$("dlg").close();toast("Saved");return}
+ const mode=f.dur||"always";
+ const dates=(mode==="always")?[]:occurrenceDates(mode,f.num,f.day,f.start).slice(0,120);
+ if(!dates.length){blocks.push({id:uid(),notes:[],...base,day:f.day});save();render();$("dlg").close();toast("Added to the weekly template");return}
+ dates.forEach(dk=>{blocks.push({id:uid(),notes:[],...base,day:weekdayOfKey(dk),date:dk})});
+ save();render();$("dlg").close();
+ const label=(mode==="today")?"today only":(dates.length+" day"+(dates.length===1?"":"s"));
+ toast("Added \u201c"+f.title+"\u201d \u2014 "+label+": "+dates[0]+(dates.length>1?" \u2192 "+dates[dates.length-1]:""));
 }
 function freeSlot(d){const S=full?0:300;for(let m=S;m<1440;m+=30){if(!blocks.some(b=>b.day==d&&b.start<m+30&&b.end>m))return m}return -1}
 function quickAdd(c){
@@ -1000,6 +1124,7 @@ function doImport(){
 
 function startNewWeek(){
  recordDateSnapshot(todayKeyWAT());
+ blocks=blocks.filter(b=>!b.date||b.date>=todayKeyWAT());
  blocks=blocks.map(b=>({...b,status:"Planned"}));
  save();render();
  toast("Started a fresh week — past day snapshots are in 📅");
@@ -1048,7 +1173,7 @@ function notesHtml(b){
 function openDetail(b){
  const c=CATS[b.cat]||CATS.buffer,[hd,dt]=splitT2(b.title);
  $("bdh").style.setProperty("--h",c[1]);
- $("bdh").innerHTML=`<b>${esc(hd)}</b><small>${FULLD[b.day]} · ${fmt(b.start)}–${fmt(b.end)} (${hrs(b.end-b.start)}) · ${c[0]}</small>`;
+ $("bdh").innerHTML=`<b>${esc(hd)}</b><small>${FULLD[b.day]}${b.date?" "+b.date+" (one-off)":""} · ${fmt(b.start)}–${fmt(b.end)} (${hrs(b.end-b.start)}) · ${c[0]}</small>`;
  $("bdb").innerHTML=statusBar(b)+`<div class="bd-sec">Do now</div><p class="bd-do">${esc(dt||hd)}</p>`
   +`<div class="bd-sec nt-head" style="padding-top:6px;margin-top:16px"><b>Notes${(b.notes&&b.notes.length)?" ("+b.notes.filter(n=>!n.done).length+" open of "+b.notes.length+")":""}</b><small class="nt-n">${(b.notes&&b.notes.length)?"tick when done":"plan what you’ll do here"}</small></div>`+notesHtml(b)
   +`<div class="bd-sec rd rdl" style="padding-top:6px;margin-top:16px"><b>Avoid right now</b></div><ul class="av">${avoidList(b).map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`;
@@ -1123,11 +1248,12 @@ fillSel("f_c",Object.keys(CATS).map(c=>[c,CATS[c][0]]));
 fillSel("f_d",DAYS.map((d,i)=>[i,FULLD[i]]));
 fillSel("fday",[["all","All days"],...DAYS.map((d,i)=>[i,FULLD[i]])]);
 $("fday").value=fDay;$("fday").onchange=e=>{fDay=e.target.value;render()};
-let lastD=todayIdx();document.addEventListener("visibilitychange",()=>{if(document.hidden)return;pullState();const n=todayIdx();if(n!=lastD){lastD=n;fDay=String(n);$("fday").value=fDay;render()}});
+let lastD=todayIdx();document.addEventListener("visibilitychange",()=>{if(document.hidden)return;autoResetStale();pullState();const n=todayIdx();if(n!=lastD){lastD=n;fDay=String(n);$("fday").value=fDay;render()}});
 document.querySelector(".sec-tabs").addEventListener("click",e=>{const btn=e.target.closest("[data-sec]");if(btn)setMobileSec(btn.dataset.sec)});
 $("pulseClose").onclick=()=>{$("pulseBanner").style.display="none"};
 $("b24").onclick=()=>{full=!full;didAutoScroll=false;render()};$("bfit").onclick=()=>{fit=!fit;render()};
-$("badd").onclick=()=>{const d=qDay(),s=Math.max(freeSlot(d),0);openEdit({title:"",cat:"skills",day:d,start:s,end:s+30,tag:"floor",status:"Planned",prop:false},true)};
+$("badd").onclick=()=>{const d=qDay(),s=Math.max(freeSlot(d),0);openEdit({title:"",cat:"skills",day:d,start:s,end:s+60,tag:"floor",status:"Planned",prop:false},true)};
+$("f_dur").onchange=syncDurInputs;
 $("bexp").onclick=()=>openIO("exp");$("bimp").onclick=()=>openIO("imp");
 $("bnewWeek").onclick=startNewWeek;
 $("bfix").onclick=doRepair;
@@ -1192,13 +1318,14 @@ document.addEventListener("keydown",e=>{
 $("bdd").onclick=()=>{const t=$("bdd");if(!delArm){delArm=true;t.textContent="Tap again to delete";setTimeout(()=>{delArm=false;t.textContent="Delete −"},3000);return}delArm=false;t.textContent="Delete −";blocks=blocks.filter(x=>x.id!=curId);save();render();$("bd").close();toast("Block deleted")};
 function renderSummary(){
  const H2=m=>(+(m/60).toFixed(1))+"h";
- const agg=f=>{let p=0,d=0,m=0;blocks.filter(f).forEach(b=>{const x=b.end-b.start;p+=x;if(b.status=="Done")d+=x;else if(b.status=="Missed")m+=x});return{p,d,m}};
+ const vis=shownBlocks();
+ const agg=f=>{let p=0,d=0,m=0;vis.filter(f).forEach(b=>{const x=b.end-b.start;p+=x;if(b.status=="Done")d+=x;else if(b.status=="Missed")m+=x});return{p,d,m}};
  const bar=a=>`<div class="sb"><i class="g" style="width:${a.p?a.d/a.p*100:0}%"></i><i class="r" style="width:${a.p?a.m/a.p*100:0}%"></i></div>`;
  const row=(n,a)=>`<div class="wr"><div class="t"><span>${n}</span><small>${H2(a.d)} done · ${H2(a.m)} missed · ${H2(a.p)} planned</small></div>${bar(a)}</div>`;
- const T=agg(()=>true),nd=blocks.filter(b=>b.status=="Done").length,nm=blocks.filter(b=>b.status=="Missed").length,np=blocks.length-nd-nm;
+ const T=agg(()=>true),nd=vis.filter(b=>b.status=="Done").length,nm=vis.filter(b=>b.status=="Missed").length,np=vis.length-nd-nm;
  let tot=0;const dn=[0,0,0,0,0,0,0];
  let g=`<div class="fg"><b></b>${DAYS.map(d=>`<b>${d}</b>`).join("")}`;
- CORE.forEach(c=>{g+=`<span class="fl">${CATS[c][0]}</span>`;for(let d=0;d<7;d++){let p=0,q=0,ms=0;blocks.filter(b=>b.day==d&&b.cat==c).forEach(b=>{const x=b.end-b.start;p+=x;if(b.status=="Done")q+=x;else if(b.status=="Missed")ms+=x});const ok=q>=30;if(ok){tot++;dn[d]++}const k=ok?"ok":ms?"ms":p?"pl":"no";g+=`<span class="fc ${k}">${ok?"✓":ms?"✕":p?"○":"–"}</span>`}});
+ CORE.forEach(c=>{g+=`<span class="fl">${CATS[c][0]}</span>`;for(let d=0;d<7;d++){let p=0,q=0,ms=0;vis.filter(b=>b.day==d&&b.cat==c).forEach(b=>{const x=b.end-b.start;p+=x;if(b.status=="Done")q+=x;else if(b.status=="Missed")ms+=x});const ok=q>=30;if(ok){tot++;dn[d]++}const k=ok?"ok":ms?"ms":p?"pl":"no";g+=`<span class="fc ${k}">${ok?"✓":ms?"✕":p?"○":"–"}</span>`}});
  g+=`<b class="fl">Floors met</b>`+dn.map(n=>`<b>${n}/5</b>`).join("")+`</div>`;
  const cats=Object.keys(CATS).map(k=>[CATS[k][0],agg(b=>b.cat==k)]).filter(x=>x[1].p).map(x=>row(x[0],x[1])).join("");
  const days=DAYS.map((n,d)=>row(FULLD[d],agg(b=>b.day==d))).join("");
@@ -1242,7 +1369,7 @@ $("grid").addEventListener("mouseleave",()=>tipEl.classList.remove("on"));
 var PK="wat-push-key",pt;
 const hasPush=()=>"serviceWorker" in navigator&&"PushManager" in window&&window.Notification;
 function u8(s){const p="=".repeat((4-s.length%4)%4),r=atob((s+p).replace(/-/g,"+").replace(/_/g,"/"));return Uint8Array.from(r,c=>c.charCodeAt(0))}
-function pushBody(sub){return JSON.stringify({key:localStorage.getItem(PK),sub,updatedAt:Date.now(),history,blocks:blocks.map(b=>{const[h,d]=splitT2(b.title);return{id:b.id,day:b.day,start:b.start,end:b.end,title:h,cat:b.cat,tag:b.tag,status:b.status||"Planned",prop:!!b.prop,notes:b.notes||[],body:fmt(b.start)+"\u2013"+fmt(b.end)+(d?" \u00b7 "+d:"")+" \u00b7 Avoid: "+avoidList(b)[0]}})})}
+function pushBody(sub){return JSON.stringify({key:localStorage.getItem(PK),sub,updatedAt:Date.now(),history,blocks:blocks.map(b=>{const[h,d]=splitT2(b.title);return{id:b.id,day:b.day,start:b.start,end:b.end,title:h,cat:b.cat,tag:b.tag,status:b.status||"Planned",prop:!!b.prop,notes:b.notes||[],date:b.date||null,body:fmt(b.start)+"\u2013"+fmt(b.end)+(d?" \u00b7 "+d:"")+" \u00b7 Avoid: "+avoidList(b)[0]}})})}
 async function syncPush(){try{if(!hasPush()||Notification.permission!="granted"||!localStorage.getItem(PK))return;const reg=await navigator.serviceWorker.ready,sub=await reg.pushManager.getSubscription();if(!sub)return;const x=await fetch("/api/sync",{method:"POST",headers:{"content-type":"application/json"},body:pushBody(sub)});if(x.ok)localStorage.setItem("wat-sync-ts",String(Date.now()))}catch(e){}}
 function syncSoon(){clearTimeout(pt);pt=setTimeout(syncPush,1500)}
 async function pullState(){try{
@@ -1288,7 +1415,7 @@ $("bnot").onclick=enablePush;
 if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js").catch(()=>{})}
 if(hasPush()&&Notification.permission=="granted"){navigator.serviceWorker.register("/sw.js");$("bnot").textContent="🔔 On";syncSoon();pullState()}
 window.addEventListener("storage",e=>{if(e.key==KEY){blocks=load();render()}if(e.key==HIST_KEY){history=loadHistory();renderCalendar()}});
-window.APP_BUILD="v5";
+window.APP_BUILD="v6";
 
 // ---- in-app reminder: works with no connection at all ----
 function checkLocalReminder(){
@@ -1303,6 +1430,7 @@ function checkLocalReminder(){
  try{if(navigator.vibrate)navigator.vibrate([120,80,120])}catch(e){}
 }
 setInterval(checkLocalReminder,30000);
+setInterval(()=>{try{autoResetStale()}catch(e){}},60000);
 setTimeout(checkLocalReminder,1500);
 // ---- offline handling: everything keeps working, sync catches up later ----
 function setNet(){
@@ -1314,5 +1442,5 @@ function setNet(){
 window.addEventListener("offline",()=>{setNet();toast("⚡ Offline — your ticks and notes are still saved on this device")});
 window.addEventListener("online",()=>{setNet();try{syncPush()}catch(e){};try{pullState()}catch(e){};toast("Back online — syncing")});
 setTimeout(setNet,300);
-blocks=load();history=loadHistory();autoResetStale();runMigrations();syncMobileSections();render();autoRepairOnce();pullState();
+blocks=load();history=loadHistory();autoResetStale();if(pruneDated())save();runMigrations();syncMobileSections();render();autoRepairOnce();pullState();
 </script></body></html>

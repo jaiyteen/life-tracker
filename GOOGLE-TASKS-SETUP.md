@@ -42,12 +42,17 @@ Three things must already be true.
 2. Paste the entire contents of `google-tasks-sync.gs`.
 3. **Ctrl+S to save.** Unsaved code silently disappears.
 
-## Step 3 — add the Tasks service (easy to miss)
+## Step 3 — allow Tasks access via the manifest
 
-1. In the left rail, click **＋** next to **Services**.
-2. Find **Tasks API** → select it → **Add**.
+This version talks to Google Tasks directly, so there is **no "Tasks API" service to
+add** and no Cloud project. It just needs permission declared in the manifest:
 
-Without this the run fails with `Tasks is not defined`.
+1. Left rail → **Project Settings** (gear icon).
+2. Tick **"Show 'appsscript.json' manifest file in editor"**.
+3. Go back to **Editor**, open `appsscript.json` (it appears in the file list).
+4. Replace its entire contents with the block at the bottom of `google-tasks-sync.gs`
+   (it's the JSON inside the big comment — three OAuth scopes).
+5. **Ctrl+S.**
 
 ## Step 4 — fill in the config
 
@@ -109,7 +114,7 @@ To stop syncing altogether: left rail → **Triggers** (clock icon) → delete t
 
 | Message | Cause |
 |---|---|
-| `Tasks is not defined` | Step 3 skipped — add the Tasks API service |
+| `Google Tasks refused access (401/403)` | Re-run `setup` and allow the Tasks permission; check the manifest step |
 | `Could not read your schedule (HTTP 401)` | `APP_KEY` wrong, or Vercel not redeployed |
 | `Could not read your schedule (HTTP 400)` | `APP_URL` has a trailing slash or is missing `https://` |
 | `Could not read your schedule (HTTP 404)` | `APP_URL` points at the wrong site |

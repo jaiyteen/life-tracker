@@ -145,3 +145,40 @@ What it does:
 
 Requirements: Notifications must be switched on in the app at least once,
 because that is what makes the app sync your plan to the server.
+
+## Adding activities (and how long they last)
+
+- **＋ Add block** in the toolbar (was accidentally hidden before — now always visible).
+- **Or tap any empty slot** in the grid (desktop) or an empty row in the day timeline
+  (mobile) — the editor opens already set to that day and time.
+
+In the editor, "Runs for" decides how long the activity exists:
+
+| Option | Meaning |
+|---|---|
+| Every week (template) | the normal behaviour — repeats forever, like every other block |
+| Just today (one-off) | exists only on today's date, gone tomorrow |
+| A number of days | one block on each of the next N calendar days |
+| A number of weeks | the same weekday, N weeks in a row (starting from the next occurrence) |
+| A number of months | the same weekday, ≈ N × 4.3 weeks |
+
+How one-offs behave:
+
+- They are stored with a real date, so they only appear in the week they belong to.
+- Past one-offs are cleaned up automatically when you open the app.
+- Their details show the date, e.g. "Tuesday 2026-12-15 (one-off) · 7:30 PM–8:30 PM".
+- Reminders respect the date: the cron job skips a one-off on every other day.
+- They survive reloads, sync, JSON export/import and the weekly reset
+  (New Week drops any that are already in the past).
+
+## The week rolls over by itself
+
+Weeks run **Sunday → Saturday**. When the app is opened in a new week — or left
+running across midnight Saturday — every tick goes back to Planned automatically,
+and a toast says so. You do not need to press "New Week".
+
+- Same week: ticks stay exactly where you put them (so the week summary means something).
+- New week: everything resets once, and the previous week stays in 📅 history.
+- A device that has never recorded a week adopts the current one instead of wiping
+  anything, so a second phone cannot erase your ticks.
+- "New Week" remains only as a manual reset for mid-week, if you ever want one.

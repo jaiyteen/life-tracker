@@ -33,6 +33,8 @@ module.exports = async (req, res) => {
 
   for (const b of d.blocks) {
     if (b.day !== day) continue;
+    // one-off activities only fire on their own date
+    if (b.date && b.date !== dk) continue;
     // Server-side skip: never notify for blocks already ticked Done/Missed.
     if (b.status === "Done" || b.status === "Missed") continue;
     const at = b.start - LEAD;
