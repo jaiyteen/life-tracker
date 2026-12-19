@@ -59,9 +59,14 @@ notifications.
 
 ## How it works now
 
-- Each time you change a block or tick Done/Missed, the app syncs your full
-  plan (blocks, ticks and history) to the server, so **phone and laptop stay
-  in sync** — the most recently changed device wins.
+- On your phone and laptop, open **More → Link sync** and enter the same
+  APP_KEY. Sync also uses a key already saved by Notifications.
+- Block statuses, notes, and history are saved locally and sync when the device
+  is online. Changes made on different devices to different notes or fields can
+  sync together. If a device edits a note while another deletes it, sync keeps
+  the edited note.
+- In the mobile day agenda, tap **Done** beside a block. **Undo** is available
+  for eight seconds and restores its previous status.
 - Notifications go to **every device** that has tapped "Notifications"
   (up to 5), and skip blocks already marked Done or Missed.
 - Ticks from previous days **reset automatically** when a new day starts —
@@ -143,8 +148,8 @@ What it does:
 - notes you write on a block become the task notes
 - hand-made tasks in that list are never touched
 
-Requirements: Notifications must be switched on in the app at least once,
-because that is what makes the app sync your plan to the server.
+Requirements: Link sync on at least one device so the app syncs your plan to
+the server. Notifications can also link the device.
 
 ## Adding activities (and how long they last)
 

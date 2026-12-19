@@ -1,3 +1,4 @@
+const { removeSubscriptions } = require("../lib/schedule-store");
 const webpush = require("web-push");
 const { Redis } = require("@upstash/redis");
 
@@ -121,10 +122,7 @@ module.exports = async (req, res) => {
         if (e.statusCode === 404 || e.statusCode === 410) dead.push(s);
       }
     }
-    if (dead.length) {
-      const left2 = subs.filter((s) => !dead.includes(s));
-      await r.set("wat:data", { ...d, subs: left2 });
-    }
+    if (dead.length) await removeSubscriptions(dead.map(s => s.endpoint));
     if (ok) sent++;
     else await r.del(sk); // transient failure -> allow a retry on the next run
   }
