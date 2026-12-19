@@ -75,6 +75,15 @@ notifications.
 - If a notification send fails (e.g. network hiccup), it retries on the next
   minute instead of being lost.
 
+## When a past day changed
+
+Open **History**, select the date, and choose **Day changed**. Enter what
+actually happened and the time it took. Review overlaps before saving. For
+each unfinished block, leave it as planned, skip it for that day, or copy it
+to the next free slot as a one-off. Completed blocks and their notes stay in
+the record. Skipped and rescheduled occurrences count as neither Done nor
+Missed. The weekly template stays in place.
+
 ## Data compatibility (JSON import)
 
 Import accepts old and new shapes, so a backup from any earlier version still

@@ -306,6 +306,16 @@ dialog{padding:20px;border-radius:16px;box-shadow:0 20px 48px #0002}
 @media(prefers-reduced-motion:reduce){
  *,*::before,*::after{scroll-behavior:auto!important;transition:none!important}
 }
+/* Review a past day */
+.day-change-actions{margin:9px 0}
+#dayChangeDialog{width:min(560px,94vw);max-height:90dvh}
+#dayChangeDialog .fr{grid-template-columns:minmax(80px,auto) minmax(0,1fr);gap:9px}
+#dayChangeDialog :is(input,select){min-height:40px;width:100%;font:inherit;color:var(--tx);background:var(--sf);border:1px solid var(--ln2);border-radius:8px;padding:5px 8px}
+#dayChangeDialog h3{margin:10px 0 6px}
+#dayChangeDialog .err:not(:empty){margin-top:10px}
+#dayChangeDialog .log-row{align-items:start;flex-wrap:wrap}
+#dayChangeDialog .log-row select{width:auto;max-width:100%}
+.pill.skipped,.pill.rescheduled{background:var(--ln);color:var(--mu)}
 </style></head>
 <body data-sec="schedule"><canvas id="confettiCanvas"></canvas><div class="wrap">
 <header class="top">
@@ -432,6 +442,27 @@ dialog{padding:20px;border-radius:16px;box-shadow:0 20px 48px #0002}
  <div id="bdh" class="bd-top"></div>
  <div id="bdb"></div>
  <div class="btns"><button class="dng" id="bdd" tabindex="-1">Delete −</button><button id="bde" tabindex="-1">Edit</button><button class="pri" id="bdx" tabindex="-1">Close</button></div>
+</dialog>
+<dialog id="dayChangeDialog" aria-labelledby="dayChangeTitle">
+ <h2 id="dayChangeTitle">Day changed</h2>
+ <p class="sub" id="dayChangeDate"></p>
+ <form id="dayChangeForm">
+  <div id="dayChangeActivity">
+   <div class="fr">
+    <label for="actualTitle">What happened?</label><input type="text" id="actualTitle" maxlength="180" required>
+    <label for="actualCategory">Category</label><select id="actualCategory"></select>
+    <label for="actualStart">Started</label><input type="time" id="actualStart" required>
+    <label for="actualEnd">Ended</label><input type="time" id="actualEnd" required>
+   </div>
+  </div>
+  <div id="dayChangeReview" hidden></div>
+  <div class="err" id="dayChangeError" role="status"></div>
+  <div class="btns">
+   <button type="button" id="cancelDayChange">Cancel</button>
+   <button type="button" id="editDayChange" hidden>Edit activity</button>
+   <button class="pri" type="submit" id="saveDayChange">Review overlaps</button>
+  </div>
+ </form>
 </dialog>
 <div id="toast" role="status"></div>
 <div id="doneUndo" hidden><span role="status">Block marked done</span><button type="button" id="undoDone">Undo</button></div>
@@ -612,12 +643,21 @@ function normalizeHistory(h){
   const nb=src.map((r,index)=>{
    const notes=Array.isArray(r?.notes)?r.notes.map((n,i)=>typeof n==="string"?
     {id:"legacy-note-"+i,t:n,at:1}:{...n,id:n?.id||"legacy-note-"+i,at:n?.at||n?.created||1}):r?.notes;
-   return normalizeBlock({...r,day:dayIdx,id:r?.id||"legacy-block-"+index,notes});
-  }).filter(b=>isFinite(b.start)&&isFinite(b.end)&&b.end>b.start);
-  const done=nb.filter(b=>b.status==="Done").reduce((a,b)=>a+(b.end-b.start),0);
-  const missed=nb.filter(b=>b.status==="Missed").reduce((a,b)=>a+(b.end-b.start),0);
-  const planned=nb.reduce((a,b)=>a+(b.end-b.start),0);
-  const floors=CORE.filter(c=>nb.filter(b=>b.cat===c&&b.status==="Done").reduce((a,b)=>a+(b.end-b.start),0)>=30).length;
+   const block=normalizeBlock({...r,day:dayIdx,id:r?.id||"legacy-block-"+index,notes});
+   if(r?.actual===true&&Number.isInteger(r.start)&&Number.isInteger(r.end)){
+    Object.assign(block,{actual:true,start:r.start,end:r.end});
+   }
+   if(r?.reviewAction==="Skipped"||r?.reviewAction==="Rescheduled"){
+    block.reviewAction=r.reviewAction;
+    if(r.reviewAction==="Rescheduled"&&typeof r.rescheduledTo==="string")block.rescheduledTo=r.rescheduledTo;
+   }
+   return block;
+  }).filter(b=>isFinite(b.start)&&isFinite(b.end)&&b.start>=0&&b.end<=1440&&b.end>b.start);
+  const counted=nb.filter(b=>!b.reviewAction);
+  const done=counted.filter(b=>b.status==="Done").reduce((a,b)=>a+(b.end-b.start),0);
+  const missed=counted.filter(b=>b.status==="Missed").reduce((a,b)=>a+(b.end-b.start),0);
+  const planned=counted.reduce((a,b)=>a+(b.end-b.start),0);
+  const floors=CORE.filter(c=>counted.filter(b=>b.cat===c&&b.status==="Done").reduce((a,b)=>a+(b.end-b.start),0)>=30).length;
   out[dk]=Object.assign({},e,{date:dk,dayName:FULLD[dayIdx],blocks:nb,doneMins:done,missedMins:missed,plannedMins:planned,floorsMet:floors});
  });
  return out;
@@ -709,20 +749,20 @@ function blocksOnDate(dk,di){
   return true;
  });
 }
-function freeStartFor(dk,di,fromMins,dur){
+function freeStartFor(dk,di,fromMins,dur,reserved=[]){
  const S=full?0:300,E=full?1440:1380;
- const busy=blocksOnDate(dk,di).map(b=>[Math.max(b.start,S),Math.min(b.end,E)]).filter(x=>x[1]>x[0]).sort((a,z)=>a[0]-z[0]);
+ const busy=blocksOnDate(dk,di).concat(reserved.filter(b=>b.date===dk)).map(b=>[Math.max(b.start,S),Math.min(b.end,E)]).filter(x=>x[1]>x[0]).sort((a,z)=>a[0]-z[0]);
  let t=Math.max(S,Math.ceil(fromMins/30)*30);
  for(;t+dur<=E;t+=30){if(!busy.some(x=>t<x[1]&&t+dur>x[0]))return t}
  return null;
 }
-function nextFreeSlot(dur){
+function nextFreeSlot(dur,reserved=[]){
  const now=nowMinutesWAT(),ti=todayIdx(),tdk=todayKeyWAT();
- let s=freeStartFor(tdk,ti,now+30,dur);
+ let s=freeStartFor(tdk,ti,now+30,dur,reserved);
  if(s!=null)return {date:tdk,day:ti,start:s};
  for(let k=1;k<=7;k++){
   const dk=addDaysKey(tdk,k),di=(ti+k)%7;
-  s=freeStartFor(dk,di,300,dur);
+  s=freeStartFor(dk,di,300,dur,reserved);
   if(s!=null)return {date:dk,day:di,start:s};
  }
  return null;
@@ -1076,9 +1116,10 @@ function loadHistory(){
 }
 function saveHistory(){try{localStorage.setItem(HIST_KEY,JSON.stringify(history))}catch(e){}}
 function recordDateSnapshot(dk){
+ if(history[dk]?.reviewed)return;
  const now=lagosNow();
  const dayIdx=new Date(dk+"T12:00:00").getDay();
- const dayBlocks=blocks.filter(b=>b.day==dayIdx).map(b=>({
+ const dayBlocks=blocksOnDate(dk,dayIdx).map(b=>({
   id:b.id,day:b.day,title:b.title,cat:b.cat,tag:b.tag,status:b.status||"Planned",start:b.start,end:b.end,
   prop:b.prop,date:b.date,mv:b.mv,link:b.link,notes:(b.notes||[]).map(n=>({...n}))
  }));
@@ -1266,7 +1307,8 @@ function render(){
 
  const pl={},dn={},floorDone=Array.from({length:7},()=>({}));
  Object.keys(CATS).forEach(c=>{pl[c]=0;dn[c]=0});
- SHOWN.forEach(b=>{
+ const progress=weeklyProgress();
+ progress.forEach(b=>{
   const minutes=b.end-b.start;
   pl[b.cat]+=minutes;
   if(b.status==="Done"){
@@ -1284,7 +1326,7 @@ function render(){
  renderSummary();
  renderCalendar();
 
- $("cards").innerHTML=CORE.map(c=>{let p=0,q=0;const d=qDay();SHOWN.forEach(b=>{if(b.day==d&&b.cat==c){p+=b.end-b.start;if(b.status=="Done")q+=b.end-b.start}});
+ $("cards").innerHTML=CORE.map(c=>{let p=0,q=0;const d=qDay();progress.forEach(b=>{if(b.day==d&&b.cat==c){p+=b.end-b.start;if(b.status=="Done")q+=b.end-b.start}});
   return`<div class="card" style="--h:${CATS[c][1]}"><b>${CATS[c][0]}</b><small>Week: ${hrs(pl[c])} planned · ${hrs(dn[c])} done</small><small>${DAYS[d]}: ${q}m done of ${p}m planned</small></div>`}).join("")+
   `<div class="card" style="--h:215"><b>Weekly floors</b><small>${tf}/35 core floors done</small><small>Other: ${["ministry","class","church","buffer"].map(c=>CATS[c][0].split(" ")[0]+" "+hrs(pl[c])).join(" · ")}</small></div>`;
 
@@ -1424,7 +1466,7 @@ function exportHistoryCSV(){
  Object.keys(history).sort().forEach(dk=>{
   const snap=history[dk];
   (snap.blocks||[]).forEach(b=>{
-   rows.push([dk,snap.dayName||"",fmt(b.start),fmt(b.end),b.end-b.start,(CATS[b.cat]||CATS.buffer)[0],b.status||"Planned",b.title,(b.notes||[]).map(n=>(n.done?"[x] ":"[ ] ")+(n.t||n.text||"")).join(" | ")]);
+   rows.push([dk,snap.dayName||"",fmt(b.start),fmt(b.end),b.end-b.start,(CATS[b.cat]||CATS.buffer)[0],historyStatus(b),b.title,(b.notes||[]).map(n=>(n.done?"[x] ":"[ ] ")+(n.t||n.text||"")).join(" | ")]);
   });
  });
  if(rows.length===1){
@@ -1471,6 +1513,186 @@ function addNoteFromBox(){
  toast("📝 Note added to "+DAYS[b.day]+" "+fmt(b.start));
 }
 
+function historyStatus(b){
+ return b.reviewAction||(b.actual?"Done · Logged":b.status||"Planned");
+}
+function dayChangedButton(date){
+ return date<todayKeyWAT()?'<div class="day-change-actions"><button type="button" id="dayChanged">Day changed</button></div>':"";
+}
+function historyDayBlocks(date){
+ if(history[date])return history[date].blocks;
+ const day=weekdayOfKey(date);
+ const source=blocksOnDate(date,day);
+ if(date>=weekRange().start&&date<=todayKeyWAT())return source;
+ // The current template is a reference for unsaved dates, without today's statuses or notes.
+ return source.map(b=>({...b,status:"Planned",notes:[]}));
+}
+
+let dayChange=null;
+function openDayChange(date){
+ if(!date||date>=todayKeyWAT())return;
+ dayChange={date};
+ $("dayChangeForm").reset();
+ $("dayChangeDate").textContent=FULLD[weekdayOfKey(date)]+", "+date+" · Lagos (WAT)";
+ $("actualCategory").value="buffer";
+ editDayChangeActivity();
+ $("dayChangeDialog").showModal();
+ $("actualTitle").focus();
+}
+function editDayChangeActivity(){
+ dayChange.actual=null;
+ $("dayChangeActivity").hidden=false;
+ $("dayChangeReview").hidden=true;
+ $("editDayChange").hidden=true;
+ $("saveDayChange").textContent="Review overlaps";
+ $("dayChangeError").textContent="";
+}
+
+function minutesFromTime(value){
+ const [hour,minute]=value.split(":").map(Number);
+ return hour*60+minute;
+}
+function reviewDayChange(){
+ const title=$("actualTitle").value.trim();
+ const start=minutesFromTime($("actualStart").value);
+ const time=minutesFromTime($("actualEnd").value);
+ const end=time===0?1440:time;
+ if(!title||!(start<end)){
+  $("dayChangeError").textContent="Enter an activity and an end time after its start.";
+  return;
+ }
+ const {date}=dayChange;
+ dayChange.actual={id:uid(),actual:true,day:weekdayOfKey(date),title,start,end,
+  cat:$("actualCategory").value,tag:"floor",status:"Done",notes:[]};
+ const source=historyDayBlocks(date);
+ dayChange.source=JSON.parse(JSON.stringify(source));
+ const overlaps=source.map((b,index)=>({b,index})).filter(({b})=>b.start<end&&b.end>start&&!b.actual);
+ const unresolved=overlaps.filter(({b})=>b.status!=="Done"&&!b.reviewAction);
+ const completed=overlaps.length-unresolved.length;
+ $("dayChangeReview").innerHTML=`<p><b>${esc(title)}</b> · ${fmt(start)}–${fmt(end)}</p>
+  <h3>Affected blocks</h3>
+  ${unresolved.length?"":'<p class="sub">No overlapping blocks need a decision.</p>'}
+  ${completed?'<p class="sub">Completed and previously reviewed blocks keep their status.</p>':""}
+  ${unresolved.map(({b,index})=>`<div class="log-row">
+   <div><b>${esc(b.title)}</b><div class="sub">${fmt(b.start)}–${fmt(b.end)}</div>
+    <div class="sub" id="changeSlot${index}"></div></div>
+   <select data-review-index="${index}" aria-label="Decision for ${esc(b.title)}">
+    ${b.status==="Missed"?'<option value="keep">Keep as missed</option>':""}
+    <option value="planned">Leave as planned</option>
+    <option value="skip">Skip for this day</option>
+    <option value="move">Reschedule</option>
+   </select></div>`).join("")}`;
+ $("dayChangeActivity").hidden=true;
+ $("dayChangeReview").hidden=false;
+ $("editDayChange").hidden=false;
+ $("saveDayChange").textContent="Save day";
+ $("dayChangeError").textContent="";
+ ($("dayChangeReview").querySelector("select")||$("saveDayChange")).focus();
+}
+
+function proposeDayMoves(){
+ const moves=new Map();
+ const reserved=[];
+ for(const select of $("dayChangeReview").querySelectorAll("[data-review-index]")){
+  const index=Number(select.dataset.reviewIndex);
+  const label=$("changeSlot"+index);
+  label.textContent="";
+  if(select.value!=="move")continue;
+  const b=dayChange.source[index],duration=b.end-b.start;
+  const slot=nextFreeSlot(duration,reserved);
+  if(!slot){
+   label.textContent="No free slot in the next 7 days.";
+   moves.set(index,null);
+   continue;
+  }
+  const target={...slot,end:slot.start+duration};
+  label.textContent=FULLD[slot.day]+" "+slot.date+" · "+fmt(slot.start)+"–"+fmt(target.end);
+  moves.set(index,target);
+  reserved.push(target);
+ }
+ return moves;
+}
+
+function saveDayChange(){
+ const {date,source,actual}=dayChange;
+ if(!equal(source,historyDayBlocks(date))){
+  reviewDayChange();
+  $("dayChangeError").textContent="This day changed on another device. Review the choices again.";
+  return;
+ }
+ const previousSlots=dayChange.moves||new Map();
+ const moves=proposeDayMoves();
+ dayChange.moves=moves;
+ if(Array.from(moves.values()).some(slot=>!slot)){
+  $("dayChangeError").textContent="Choose another action for blocks with no available slot.";
+  return;
+ }
+ if(!equal(Array.from(previousSlots),Array.from(moves))){
+  $("dayChangeError").textContent="An available time changed. Check the new reschedule times and save again.";
+  return;
+ }
+ const updated=source.map(b=>({...b}));
+ const copies=[];
+ for(const select of $("dayChangeReview").querySelectorAll("[data-review-index]")){
+  const index=Number(select.dataset.reviewIndex),b=updated[index];
+  if(select.value==="keep")continue;
+  b.status="Planned";
+  if(select.value==="skip")b.reviewAction="Skipped";
+  if(select.value==="move"){
+   const {date,day,start,end}=moves.get(index);
+   b.reviewAction="Rescheduled";
+   b.rescheduledTo=date+" · "+fmt(start)+"–"+fmt(end);
+   copies.push({id:uid(),date,day,start,end,title:b.title,cat:b.cat,tag:b.tag,
+    prop:b.prop,status:"Planned",notes:b.notes.map(n=>({...n})),link:b.id});
+  }
+ }
+ updated.push(actual);
+ const snapshot=normalizeHistory({[date]:{date,updatedAt:new Date().toISOString(),reviewed:true,
+  blocks:updated.sort((a,b)=>a.start-b.start)}})[date];
+ const nextHistory={...history,[date]:snapshot};
+ const nextBlocks=blocks.concat(copies);
+ let previousBlocks, wroteBlocks=false;
+ try{
+  if(copies.length){
+   previousBlocks=localStorage.getItem(KEY);
+   localStorage.setItem(KEY,JSON.stringify(nextBlocks));
+   wroteBlocks=true;
+  }
+  localStorage.setItem(HIST_KEY,JSON.stringify(nextHistory));
+ }catch(e){
+  if(wroteBlocks){
+   if(previousBlocks===null)localStorage.removeItem(KEY);
+   else localStorage.setItem(KEY,previousBlocks);
+  }
+  $("dayChangeError").textContent="Could not save this review on this device. Try again.";
+  return;
+ }
+ history=nextHistory;
+ blocks=nextBlocks;
+ syncSoon();
+ $("dayChangeDialog").close();
+ render();
+ $("dayChanged")?.focus({preventScroll:true});
+ toast("Saved "+FULLD[weekdayOfKey(date)]+" in History");
+}
+$("dayChangeForm").onsubmit=e=>{
+ e.preventDefault();
+ if(dayChange.actual)saveDayChange();
+ else{
+  reviewDayChange();
+  dayChange.moves=new Map();
+ }
+};
+$("dayChangeReview").onchange=()=>{
+ dayChange.moves=proposeDayMoves();
+ $("dayChangeError").textContent="";
+};
+$("cancelDayChange").onclick=()=>$("dayChangeDialog").close();
+$("editDayChange").onclick=()=>{
+ editDayChangeActivity();
+ $("actualTitle").focus();
+};
+
 // Calendar View Renderer
 function renderCalendar(){
  const now=lagosNow();
@@ -1491,25 +1713,25 @@ function renderCalendar(){
   const snap=history[dk];
   const isSel=dk===selectedDateKey;
   const subTxt=snap?`${snap.floorsMet}/5 fl · ${hrs(snap.doneMins)}`:`—`;
-  cells+=`<div class="cal-cell${snap?" has-log":""}${isSel?" sel":""}" data-dk="${dk}"><b>${dayNum}</b><small>${subTxt}</small></div>`;
+  cells+=`<button type="button" class="cal-cell${snap?" has-log":""}${isSel?" sel":""}" data-dk="${dk}" aria-label="${dk}" aria-pressed="${isSel}"><b>${dayNum}</b><small>${subTxt}</small></button>`;
  }
 
  const activeSnap=history[selectedDateKey];
  let detailHtml="";
  if(activeSnap){
   const items=(activeSnap.blocks||[]).map(b=>{
-   const st=(b.status||"Planned").toLowerCase();
-   return`<div class="log-row"><div><b>${esc(splitT2(b.title)[0])}</b><div class="sub">${fmt(b.start)}–${fmt(b.end)} · ${(CATS[b.cat]||CATS.buffer)[0]}</div></div><span class="pill ${st}">${b.status=="Done"?"✓ Done":b.status=="Missed"?"✕ Missed":"Planned"}</span></div>`;
+   const st=(b.reviewAction||b.status).toLowerCase();
+   return`<div class="log-row"><div><b>${esc(splitT2(b.title)[0])}</b><div class="sub">${fmt(b.start)}–${fmt(b.end)} · ${(CATS[b.cat]||CATS.buffer)[0]}${b.rescheduledTo?' · Moved to '+esc(b.rescheduledTo):""}</div></div><span class="pill ${st}">${historyStatus(b)}</span></div>`;
   }).join("");
-  detailHtml=`<div class="day-detail"><b>${esc(activeSnap.date)} (${esc(activeSnap.dayName)})</b> · Floors met: <b>${activeSnap.floorsMet}/5</b> · Done: <b>${hrs(activeSnap.doneMins)}</b> · Missed: <b>${hrs(activeSnap.missedMins)}</b>${items||`<p class="sub">No blocks recorded for this date.</p>`}</div>`;
+  detailHtml=`<div class="day-detail"><b>${esc(activeSnap.date)} (${esc(activeSnap.dayName)})</b> · Floors met: <b>${activeSnap.floorsMet}/5</b> · Done: <b>${hrs(activeSnap.doneMins)}</b> · Missed: <b>${hrs(activeSnap.missedMins)}</b>${dayChangedButton(selectedDateKey)}${items||`<p class="sub">No blocks recorded for this date.</p>`}</div>`;
  }else{
   const previewDay=new Date(selectedDateKey+"T12:00:00").getDay();
-  const previewBlocks=blocks.filter(b=>b.day==previewDay).sort((a,z)=>a.start-z.start);
+  const previewBlocks=historyDayBlocks(selectedDateKey).sort((a,z)=>a.start-z.start);
   const items=previewBlocks.slice(0,8).map(b=>{
-   const st=(b.status||"Planned").toLowerCase();
-   return`<div class="log-row"><div><b>${esc(splitT2(b.title)[0])}</b><div class="sub">${fmt(b.start)}–${fmt(b.end)} · ${(CATS[b.cat]||CATS.buffer)[0]}</div></div><span class="pill ${st}">${b.status=="Done"?"✓ Done":b.status=="Missed"?"✕ Missed":"Planned"}</span></div>`;
+   const st=(b.reviewAction||b.status).toLowerCase();
+   return`<div class="log-row"><div><b>${esc(splitT2(b.title)[0])}</b><div class="sub">${fmt(b.start)}–${fmt(b.end)} · ${(CATS[b.cat]||CATS.buffer)[0]}${b.rescheduledTo?' · Moved to '+esc(b.rescheduledTo):""}</div></div><span class="pill ${st}">${historyStatus(b)}</span></div>`;
   }).join("");
-  detailHtml=`<div class="day-detail"><b>${esc(selectedDateKey)} (${FULLD[previewDay]})</b> <span class="sub">· Live template view (no saved past snapshot yet)</span>${items}</div>`;
+  detailHtml=`<div class="day-detail"><b>${esc(selectedDateKey)} (${FULLD[previewDay]})</b> <span class="sub">· No saved history for this date</span>${dayChangedButton(selectedDateKey)}${items}</div>`;
  }
 
  $("calb").innerHTML=`<div class="cal-controls"><button type="button" id="calPrev">‹ Prev</button><b>${monthLabel}</b><button type="button" id="calNext">Next ›</button></div><div class="cal-grid">${cells}</div>${detailHtml}`;
@@ -1519,6 +1741,7 @@ function renderCalendar(){
 const tOpts=[];for(let m=0;m<=1440;m+=30)tOpts.push([m,m==1440?"12:00 AM (end)":fmt(m)]);
 fillSel("f_s",tOpts.slice(0,48));fillSel("f_e",tOpts.slice(1));
 fillSel("f_c",Object.keys(CATS).map(c=>[c,CATS[c][0]]));
+fillSel("actualCategory",Object.keys(CATS).map(c=>[c,CATS[c][0]]));
 fillSel("f_d",DAYS.map((d,i)=>[i,FULLD[i]]));
 let lastD=todayIdx();document.addEventListener("visibilitychange",()=>{if(document.hidden)return;autoResetStale();pullState();const n=todayIdx();if(n!=lastD){lastD=n;setScheduleDay(n)}});
 document.querySelector(".sec-tabs").addEventListener("click",e=>{const btn=e.target.closest("[data-sec]");if(btn)setSection(btn.dataset.sec)});
@@ -1573,8 +1796,13 @@ $("grid").onclick=e=>{
 $("calb").addEventListener("click",e=>{
  if(e.target.closest("#calPrev")){if(calMonth===0){calMonth=11;calYear--}else calMonth--;renderCalendar();return}
  if(e.target.closest("#calNext")){if(calMonth===11){calMonth=0;calYear++}else calMonth++;renderCalendar();return}
+ if(e.target.closest("#dayChanged")){openDayChange(selectedDateKey);return}
  const cell=e.target.closest(".cal-cell[data-dk]");
- if(cell){selectedDateKey=cell.dataset.dk;renderCalendar()}
+ if(cell){
+  selectedDateKey=cell.dataset.dk;
+  renderCalendar();
+  $("calb").querySelector('[data-dk="'+selectedDateKey+'"]').focus({preventScroll:true});
+ }
 });
 window.addEventListener("resize",()=>{clearTimeout(rz);rz=setTimeout(render,120)});
 let curId=null,delArm=false;
@@ -1664,9 +1892,16 @@ function heatHtml(vis){
  h+=`</div><small class="sub heat-key">Darker = more of that area actually done that day. Hollow = scheduled, nothing ticked. Dashed = nothing scheduled. Amber underline = missed.</small>`;
  return h;
 }
+function weeklyProgress(){
+ const live=shownBlocks();
+ return DAYS.flatMap((_,day)=>{
+  const reviewed=history[occKey(day)];
+  return reviewed?.reviewed?reviewed.blocks.filter(b=>!b.reviewAction):live.filter(b=>b.day===day);
+ });
+}
 function renderSummary(){
  const H2=m=>(+(m/60).toFixed(1))+"h";
- const vis=shownBlocks();
+ const vis=weeklyProgress();
  const agg=f=>{let p=0,d=0,m=0;vis.filter(f).forEach(b=>{const x=b.end-b.start;p+=x;if(b.status=="Done")d+=x;else if(b.status=="Missed")m+=x});return{p,d,m}};
  const bar=a=>`<div class="sb"><i class="g" style="width:${a.p?a.d/a.p*100:0}%"></i><i class="r" style="width:${a.p?a.m/a.p*100:0}%"></i></div>`;
  const row=(n,a)=>`<div class="wr"><div class="t"><span>${n}</span><small>${H2(a.d)} done · ${H2(a.m)} missed · ${H2(a.p)} planned</small></div>${bar(a)}</div>`;
@@ -1755,7 +1990,7 @@ function mergeBlock(before,left,right){
 }
 
 function occurrenceKey(b){
- return JSON.stringify([b.day,b.start,b.end,b.date||"",normText(splitT2(b.title)[0])]);
+ return b.actual?"actual:"+b.id:JSON.stringify([b.day,b.start,b.end,b.date||"",normText(splitT2(b.title)[0])]);
 }
 
 function mergeLegacyBlocks(local,remote){
@@ -1763,25 +1998,34 @@ function mergeLegacyBlocks(local,remote){
  const unmatched=new Set(remote);
  const result=local.map(left=>{
   const matches=Array.from(unmatched).filter(b=>occurrenceKey(b)===occurrenceKey(left));
-  const right=Array.from(unmatched).find(b=>b.id===left.id)||(matches.length===1?matches[0]:null);
+  const right=Array.from(unmatched).find(b=>b.id===left.id&&(!b.id.startsWith("legacy-block-")||occurrenceKey(b)===occurrenceKey(left)))||(matches.length===1?matches[0]:null);
   if(!right)return left;
   unmatched.delete(right);
   const status=[left.status,right.status].includes("Done")?"Done":
    [left.status,right.status].includes("Missed")?"Missed":"Planned";
   const notes=mergeItems([],left.notes,right.notes,(_,a,b)=>({...b,done:a.done||b.done}));
   const title=left.title.length>right.title.length&&normText(splitT2(left.title)[0])===normText(splitT2(right.title)[0])?left.title:right.title;
-  return {...right,title,status,notes};
+  const reviewed=left.reviewAction&&!right.reviewAction?left:right;
+  return {...right,title,status,notes,reviewAction:status==="Done"?undefined:reviewed.reviewAction,
+   rescheduledTo:status==="Done"?undefined:reviewed.rescheduledTo};
  });
  return result.concat(Array.from(unmatched));
 }
 
+function mergeArchivedBlock(before,left,right){
+ const merged=mergeBlock(before,left,right);
+ if(merged.reviewAction&&(left.status==="Done"||right.status==="Done")){
+  return {...merged,status:"Done",reviewAction:undefined,rescheduledTo:undefined};
+ }
+ return merged;
+}
 function mergeHistory(base,local,remote){
  const histories=mergeItems(Object.values(base),Object.values(local),Object.values(remote),
   (before,left,right)=>{
    const latest=Date.parse(left.updatedAt)>Date.parse(right.updatedAt)?left:right;
-   const blocks=(before?mergeItems(before.blocks,left.blocks,right.blocks,mergeBlock,occurrenceKey):
+   const blocks=(before?mergeItems(before.blocks,left.blocks,right.blocks,mergeArchivedBlock,occurrenceKey):
     mergeLegacyBlocks(left.blocks,right.blocks)).sort(byTime);
-   return normalizeHistory({[latest.date]:{...latest,blocks}})[latest.date];
+   return normalizeHistory({[latest.date]:{...latest,reviewed:!!(left.reviewed||right.reviewed),blocks}})[latest.date];
   },snapshot=>snapshot.date);
  return Object.fromEntries(histories.sort((a,b)=>a.date.localeCompare(b.date)).map(snapshot=>[snapshot.date,snapshot]));
 }
@@ -1991,7 +2235,7 @@ function openFromLink(){
 if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js").catch(()=>{})}
 if(hasPush()&&Notification.permission=="granted"){$("bnot").textContent="🔔 On";$("btest").style.display=""}
 window.addEventListener("storage",e=>{if(e.key==KEY){blocks=load();render()}if(e.key==HIST_KEY){history=loadHistory();renderCalendar()}});
-window.APP_BUILD="v11";
+window.APP_BUILD="v12";
 
 // ---- in-app reminder: works with no connection at all ----
 function checkLocalReminder(){
