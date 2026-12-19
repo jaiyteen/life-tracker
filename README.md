@@ -82,7 +82,9 @@ actually happened and the time it took. Review overlaps before saving. For
 each unfinished block, leave it as planned, skip it for that day, or copy it
 to the next free slot as a one-off. Completed blocks and their notes stay in
 the record. Skipped and rescheduled occurrences count as neither Done nor
-Missed. The weekly template stays in place.
+Missed. The weekly template stays in place. Open **View in Schedule** to see
+the reviewed day in the agenda or timeline. **View destination** opens the
+date of a rescheduled copy, including when it falls in the following week.
 
 ## Data compatibility (JSON import)
 
