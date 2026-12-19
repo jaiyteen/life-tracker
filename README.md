@@ -78,13 +78,16 @@ notifications.
 ## When a past day changed
 
 Open **History**, select the date, and choose **Day changed**. Enter what
-actually happened and the time it took. Review overlaps before saving. For
-each unfinished block, leave it as planned, skip it for that day, or copy it
-to the next free slot as a one-off. Completed blocks and their notes stay in
-the record. Skipped and rescheduled occurrences count as neither Done nor
-Missed. The weekly template stays in place. Open **View in Schedule** to see
-the reviewed day in the agenda or timeline. **View destination** opens the
-date of a rescheduled copy, including when it falls in the following week.
+actually happened and the time it took. Select **Unexpected / unplanned** to
+record a disruption, such as a power outage, without counting it as completed
+time. In the overlap review, mark the blocks you completed **Done**, leave the
+others as planned, skip them for that day, or reschedule them as one-offs.
+
+Skipped and rescheduled occurrences count as neither Done nor Missed. The
+weekly template stays in place. In **Schedule**, tapping a block in a reviewed
+time window opens History. Blocks outside the reviewed window open their
+details, where you can update that date's status and notes. **View destination**
+in History opens the date of a rescheduled copy.
 
 ## Data compatibility (JSON import)
 
