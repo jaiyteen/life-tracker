@@ -89,10 +89,18 @@ module.exports = async (req, res) => {
   let sent = 0;
   let due = 0;
 
+  const today = d.history?.[dk];
+  const reviewed = today?.reviewed && Array.isArray(today.blocks) ? today.blocks : [];
+  const windows = reviewed.filter(block => block?.actual);
+  const decisions = new Map(reviewed.filter(block => block && !block.actual &&
+    (block.reviewAction || windows.some(log => log.start < block.end && log.end > block.start)))
+    .map(block => [block.id, block.reviewAction || block.status]));
+
   for (const b of d.blocks) {
     if (b.day !== day) continue;
     if (b.date && b.date !== dk) continue; // one-off activities only fire on their own date
-    if (b.status === "Done" || b.status === "Missed") continue; // already handled
+    const status = decisions.get(b.id) || b.status;
+    if (["Done", "Missed", "Skipped", "Rescheduled"].includes(status)) continue;
 
     const left = inWindow(b.start, mins, lead, win);
     if (left === null) continue;

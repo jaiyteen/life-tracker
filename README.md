@@ -75,10 +75,12 @@ notifications.
 - If a notification send fails (e.g. network hiccup), it retries on the next
   minute instead of being lost.
 
-## When a past day changed
+## When your day changes
 
-Open **History**, select the date, and choose **Day changed**. Enter what
-actually happened and the time it took. Select **Unexpected / unplanned** to
+For today, open **Schedule → Today → Day changed**. For an earlier date,
+open **History**, select the date, and choose **Day changed**. Enter what
+actually happened and the time it took. The rest of today's schedule stays
+editable after you save. Select **Unexpected / unplanned** to
 record a disruption, such as a power outage, without counting it as completed
 time. In the overlap review, mark the blocks you completed **Done**, leave the
 others as planned, skip them for that day, or reschedule them as one-offs.
