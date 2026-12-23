@@ -328,7 +328,7 @@ dialog{padding:20px;border-radius:16px;box-shadow:0 20px 48px #0002}
 </style></head>
 <body data-sec="schedule"><canvas id="confettiCanvas"></canvas><div class="wrap">
 <header class="top">
- <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Life Tracker <span id="bv" class="sub" title="App version">v15</span></div>
+ <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Life Tracker <span id="bv" class="sub" title="App version">v16</span></div>
  <div class="top-actions">
   <span id="net" role="status" style="display:none">Offline</span>
   <details class="menu" id="trackerMenu">
@@ -484,6 +484,7 @@ dialog{padding:20px;border-radius:16px;box-shadow:0 20px 48px #0002}
  </div>
  <div class="err" id="seasonsError" role="status"></div>
  <div class="btns">
+  <button type="button" id="seasonReset">Reset Break</button>
   <button type="button" id="seasonSaveNew">Save as new season</button>
   <button type="button" class="pri" id="seasonClose">Close</button>
  </div>
@@ -853,7 +854,7 @@ function repairSchedule(quiet,fill){
  const restored=[],filled=[];let recoveredTicks=0;
  for(let d=0;d<7;d++){
   const have=blocks.filter(b=>b.day===d);
-  const tplDay=TPL.filter(x=>x.day===d);
+  const tplDay=refBlocks().filter(x=>x.day===d);
   if(!tplDay.length)continue;
   const snap=snapForDay(d);
   // blocks that survived still keep their tick: recover it from the day's snapshot
@@ -919,10 +920,18 @@ function renderFixBar(){
  $("fixnow").onclick=doRepair;
  $("fixx").onclick=()=>{try{sessionStorage.setItem("wat-fixbar-hide","1")}catch(e){}el.style.display="none";el.innerHTML=""};
 }
+// The week Repair should measure against: the active season when seasons exist,
+// otherwise the built-in template. Without this, Repair "fixes" a break week by
+// pouring the school blocks back in.
+function refBlocks(){
+ const S=loadSeasons(),a=activeSeason();
+ if(a&&S[a]&&Array.isArray(S[a].blocks)&&S[a].blocks.length)return S[a].blocks;
+ return TPL;
+}
 function incompleteDays(){
- const out=[];
+ const out=[],ref=refBlocks();
  for(let d=0;d<7;d++){
-  const have=blocks.filter(b=>b.day===d).length,tot=TPL.filter(x=>x.day===d).length;
+  const have=blocks.filter(b=>b.day===d).length,tot=ref.filter(x=>x.day===d).length;
   if(have>0&&have<tot)out.push({day:d,have,tot});
  }
  return out;
@@ -2389,7 +2398,7 @@ function openFromLink(){
 if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js").catch(()=>{})}
 if(hasPush()&&Notification.permission=="granted"){$("bnot").textContent="🔔 On";$("btest").style.display=""}
 window.addEventListener("storage",e=>{if(e.key==KEY){blocks=load();render()}if(e.key==HIST_KEY){history=loadHistory();renderCalendar()}});
-window.APP_BUILD="v15";
+window.APP_BUILD="v16";
 
 // ---- in-app reminder: works with no connection at all ----
 function checkLocalReminder(){
@@ -2575,7 +2584,8 @@ function seasonRowHtml(name,S){
  const d=it.savedAt?new Date(it.savedAt).toLocaleDateString("en-GB",{day:"numeric",month:"short"}):"";
  const on=name===activeSeason();
  return `<div class="season-row"><div><b>${esc(name)}</b><div class="sub">${n} blocks${d?" \u00b7 saved "+d:""}</div></div>
-  <div class="season-acts">${on?`<span class="pill done">Active</span>`:`<button type="button" data-season="${esc(name)}">Switch</button>
+  <div class="season-acts">${on?`<span class="pill done">Active</span><button type="button" data-season-restore="${esc(name)}">Restore</button>`
+   :`<button type="button" data-season="${esc(name)}">Switch</button>
   <button type="button" class="nt-x" data-season-del="${esc(name)}" aria-label="Delete ${esc(name)}">\u00d7</button>`}</div></div>`;
 }
 function renderSeasons(){
@@ -2595,6 +2605,21 @@ function switchSeason(name){
  $("seasonsDialog").close();
  toast("Switched to "+name+" \u2014 "+blocks.length+" blocks, all Planned",4500);
 }
+function restoreSeason(name){
+ const S=loadSeasons(); if(!S[name])return;
+ blocks=normalizeList((S[name].blocks||[]).map(b=>({...b,status:"Planned"})));
+ setActiveSeason(name);
+ try{ localStorage.removeItem("wat-status-stamp"); localStorage.setItem("wat-status-week",weekRange().start); }catch(e){}
+ save(); render();
+ if($("seasonsDialog").open)$("seasonsDialog").close();
+ toast("Restored \u201c"+name+"\u201d from its saved copy \u2014 "+blocks.length+" blocks",4500);
+}
+function resetBreak(){
+ if(!confirm("Reset the Break season to the built-in break week?\n\nNo classes, revision blocks in, hours moved to Skills and Spiritual Depth."))return;
+ const S=loadSeasons(); S["Break"]={blocks:seedBreak(),savedAt:Date.now()}; saveSeasons(S);
+ if(activeSeason()==="Break"){ restoreSeason("Break"); }
+ else { renderSeasons(); toast("Break reset to the built-in week",4000); }
+}
 function saveCurrentAsSeason(name){
  const S=loadSeasons();
  if(!name)return "Give the season a name first.";
@@ -2609,6 +2634,10 @@ document.addEventListener("click",e=>{
  if(sw){ const name=sw.dataset.season;
   if(!confirm("Switch to \u201c"+name+"\u201d?\n\nThis replaces the current week. Statuses reset to Planned. History is kept, and the week you are on now is saved back into \u201c"+(activeSeason()||"current")+"\u201d first."))return;
   switchSeason(name); return; }
+ const rs=e.target.closest("[data-season-restore]");
+ if(rs){ const name=rs.dataset.seasonRestore;
+  if(!confirm("Restore \u201c"+name+"\u201d from its saved copy?\n\nAnything changed in the current week is discarded."))return;
+  restoreSeason(name); return; }
  const del=e.target.closest("[data-season-del]");
  if(del){ const name=del.dataset.seasonDel;
   if(name===activeSeason()){ $("seasonsError").textContent="You cannot delete the season you are in. Switch away first."; return; }
@@ -2617,6 +2646,7 @@ document.addEventListener("click",e=>{
 });
 if($("bseasons"))$("bseasons").onclick=openSeasons;
 if($("seasonClose"))$("seasonClose").onclick=()=>$("seasonsDialog").close();
+if($("seasonReset"))$("seasonReset").onclick=resetBreak;
 if($("seasonSaveNew"))$("seasonSaveNew").onclick=()=>{
  const msg=saveCurrentAsSeason($("seasonName").value.trim());
  if(msg){ $("seasonsError").textContent=""; $("seasonName").value=""; toast(msg,4000); }
