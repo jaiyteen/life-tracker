@@ -328,17 +328,106 @@ dialog{padding:20px;border-radius:16px;box-shadow:0 20px 48px #0002}
 #dayChangeDialog .log-row{align-items:start;flex-wrap:wrap}
 #dayChangeDialog .log-row select{width:auto;max-width:100%}
 .pill.skipped,.pill.rescheduled{background:var(--ln);color:var(--mu)}
-</style></head>
+
+/* ================= Dark theme — "grounded / realign" ================= */
+:root[data-theme="dark"]{
+ --bg:#0b1524;--sf:#152135;--tx:#eef4fa;--mu:#8ea1ba;
+ --ln:#1e2c45;--ln2:#2a3a56;--ac:#2fe3c2;--on-ac:#03231e;
+ --tint:#113029;--ok:#2fe3c2;--rdv:#fbbf24;--now:#ff5f8a;
+ --bgL:74%;--fgL:15%;color-scheme:dark}
+:root[data-theme="dark"] body{background:var(--bg)}
+
+/* surfaces */
+:root[data-theme="dark"] .card,
+:root[data-theme="dark"] .agenda,
+:root[data-theme="dark"] .fg,
+:root[data-theme="dark"] .section-panel,
+:root[data-theme="dark"] .days{background:var(--sf);border-color:var(--ln)}
+
+/* the hero header of the agenda, like the mock */
+:root[data-theme="dark"] .agenda>header{
+ background:linear-gradient(135deg,#4c5b31,#333f1e);border-bottom:1px solid #2b3520;
+ border-radius:16px 16px 0 0}
+:root[data-theme="dark"] .agenda>header h2{color:#f1f7e4}
+:root[data-theme="dark"] .agenda>header .schedule-actions button{
+ background:rgba(47,227,194,.14);border-color:rgba(47,227,194,.34);color:#c6fbf0}
+
+/* day chips */
+:root[data-theme="dark"] .dchip{background:#1a2740;border-color:#25334e;border-radius:12px}
+:root[data-theme="dark"] .dchip b{color:var(--tx)}
+:root[data-theme="dark"] .dchip[aria-pressed="true"]{background:var(--ac);border-color:var(--ac);color:var(--on-ac)}
+:root[data-theme="dark"] .dchip[aria-pressed="true"] b{color:var(--on-ac)}
+
+/* agenda block cards: solid pastel, dark ink, no accent bar */
+:root[data-theme="dark"] .vblk{
+ border-left:0;border-radius:13px;padding:11px 14px;
+ background:hsl(var(--h) var(--s,26%) var(--bgL));
+ color:hsl(var(--h) 44% var(--fgL));
+ box-shadow:inset 0 0 0 1px hsl(var(--h) 32% 90% / .45)}
+:root[data-theme="dark"] .vblk b{font-weight:600}
+:root[data-theme="dark"] .vblk small{color:hsl(var(--h) 34% 25%);opacity:1}
+:root[data-theme="dark"] .vblk.done{opacity:.52}
+:root[data-theme="dark"] .vblk.missed{box-shadow:inset 0 0 0 2px var(--rdv);background-image:none}
+
+/* the round "done" affordance */
+:root[data-theme="dark"] .quick-done{
+ flex:0 0 auto;width:42px;min-width:42px;height:42px;min-height:42px;padding:0;align-self:center;
+ border-radius:50%;font-size:0;background:rgba(47,227,194,.10);border:1.5px solid rgba(47,227,194,.34);color:#b9f7ea;
+ display:grid;place-items:center}
+:root[data-theme="dark"] .quick-done::after{
+ content:"";width:15px;height:15px;border-radius:50%;border:1.7px solid currentColor;opacity:.9}
+:root[data-theme="dark"] .quick-done:hover::after{background:rgba(47,227,194,.55)}
+:root[data-theme="dark"] .vblock-row{gap:8px;padding:2px 0}
+:root[data-theme="dark"] .vrow{min-height:52px}
+
+/* core-area cards carry their category colour on dark */
+:root[data-theme="dark"] .card{
+ border-left:4px solid hsl(var(--h,203) 52% 64%);
+ background:color-mix(in srgb,hsl(var(--h,203) 52% 66%) 7%,var(--sf))}
+:root[data-theme="dark"] .card b{color:var(--tx)}
+:root[data-theme="dark"] .card small{color:var(--mu)}
+
+/* heat map */
+:root[data-theme="dark"] .ht-c.none{
+ background:color-mix(in srgb,hsl(var(--h) 45% 55%) 13%,var(--sf));
+ border-color:color-mix(in srgb,hsl(var(--h) 55% 66%) 38%,transparent)}
+:root[data-theme="dark"] .ht-c.part,
+:root[data-theme="dark"] .ht-c.full{
+ background:color-mix(in srgb,hsl(var(--h) 60% 70%) var(--a),var(--sf));
+ border-color:color-mix(in srgb,hsl(var(--h) 55% 72%) 42%,transparent)}
+
+/* timeline tiles */
+:root[data-theme="dark"] .blk{border-left:0;border-radius:9px}
+:root[data-theme="dark"] .blk span{opacity:.72}
+:root[data-theme="dark"] .hc.today{background-color:rgba(47,227,194,.05)}
+
+/* the "now" marker, pink like the mock */
+:root[data-theme="dark"] .vrow.now-row{background:rgba(255,95,138,.10);box-shadow:inset 0 2px 0 var(--now)}
+
+/* legend + chips */
+:root[data-theme="dark"] .lg i{border-left:0;border-radius:6px}
+:root[data-theme="dark"] .chip{background:#1a2740;border-color:#25334e}
+:root[data-theme="dark"] .chip.on{outline-color:var(--ac)}
+:root[data-theme="dark"] .chip i{box-shadow:0 0 0 1px rgba(255,255,255,.18)}
+
+/* primary action keeps the mint */
+:root[data-theme="dark"] .pri{background:var(--ac);color:var(--on-ac);border-color:var(--ac);font-weight:650}
+:root[data-theme="dark"] .sec-tabs button.on{background:rgba(47,227,194,.14);color:#c6fbf0}
+</style>
+<script>/* apply the saved theme before the first paint so there is no flash */
+try{document.documentElement.setAttribute("data-theme",localStorage.getItem("wat-theme-v1")||"dark")}
+catch(e){document.documentElement.setAttribute("data-theme","dark")}
+</script></head>
 <body data-sec="schedule"><canvas id="confettiCanvas"></canvas><div class="wrap">
 <header class="top">
- <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Life Tracker <span id="bv" class="sub" title="App version">v20</span></div>
+ <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Life Tracker <span id="bv" class="sub" title="App version">v21</span></div>
  <div class="top-actions">
   <span id="net" role="status" style="display:none">Offline</span>
   <details class="menu" id="trackerMenu">
    <summary>More</summary>
    <div class="menu-items">
     <button id="bsync">Link sync</button><button id="bnot">Notifications</button><button id="btest" style="display:none">Test notification</button>
-    <button id="bseasons">Seasons</button><button id="bexp">Export JSON</button><button id="bimp">Import JSON</button>
+    <button id="bseasons">Seasons</button><button id="btheme">Light theme</button><button id="bexp">Export JSON</button><button id="bimp">Import JSON</button>
     <button id="bref" style="display:none">Refresh</button><button class="dng" id="brst" style="display:none">Reset to default schedule</button>
    </div>
   </details>
@@ -501,7 +590,7 @@ const KEY="wat-weekly-schedule-v1";
 const HIST_KEY="wat-weekly-schedule-history-v1";
 const DAYS=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
 const FULLD=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
-const CATS={ministry:["Ministry & Prayer",145,55],class:["Classes",220,10,1],church:["Church & CBS",145,55],spiritual:["Spiritual Depth",145,55],academic:["Academic Development",220,10,1],leader:["Leadership & People",275,55],skills:["Skills, Creativity & Tech",215,80],finance:["Financial Growth",45,85],buffer:["Buffer / Meals / Transit",215,10],unexpected:["Unexpected / unplanned",28,45]};
+const CATS={ministry:["Ministry & Prayer",52,62],class:["Classes",21,17,1],church:["Church & CBS",52,62],spiritual:["Spiritual Depth",52,62],academic:["Academic Development",21,17,1],leader:["Leadership & People",306,32],skills:["Skills, Creativity & Tech",203,24],finance:["Financial Growth",38,74],buffer:["Buffer / Meals / Transit",43,34],unexpected:["Unexpected / unplanned",8,58]};
 const CORE=["spiritual","academic","leader","skills","finance"];
 const TAGS=["anchor","floor","buffer"];
 const FT={spiritual:"Spiritual Depth: fellowship, Bible study, meditation & prayer (30+ min, protected)",academic:"Academic: active math/CS problem-solving",leader:"Leadership: mentoring, check-ins, CIDS & application",skills:"Skills & Tech: Version 1 output (AI, design, video, Jaiy.writes / Perspective)",finance:"Financial Growth: Wealth Plan, finance study, sales, repair execution"};
@@ -2401,7 +2490,7 @@ function openFromLink(){
 if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js").catch(()=>{})}
 if(hasPush()&&Notification.permission=="granted"){$("bnot").textContent="🔔 On";$("btest").style.display=""}
 window.addEventListener("storage",e=>{if(e.key==KEY){blocks=load();render()}if(e.key==HIST_KEY){history=loadHistory();renderCalendar()}});
-window.APP_BUILD="v20";
+window.APP_BUILD="v21";
 
 // ---- in-app reminder: works with no connection at all ----
 function checkLocalReminder(){
@@ -2657,6 +2746,20 @@ if($("seasonSaveNew"))$("seasonSaveNew").onclick=()=>{
  if(msg){ $("seasonsError").textContent=""; $("seasonName").value=""; toast(msg,4000); }
  else if(!$("seasonsError").textContent) $("seasonsError").textContent="Give the season a name first.";
 };
+
+// ---- theme ----
+const THEME_KEY="wat-theme-v1";
+function setTheme(t){
+ document.documentElement.setAttribute("data-theme",t);
+ try{localStorage.setItem(THEME_KEY,t)}catch(e){}
+ const b=$("btheme"); if(b)b.textContent=(t==="dark"?"Light theme":"Dark theme");
+ const m=document.querySelector('meta[name="theme-color"]'); if(m)m.setAttribute("content",t==="dark"?"#0b1524":"#f5f6f1");
+}
+if($("btheme"))$("btheme").onclick=()=>{
+ const now=document.documentElement.getAttribute("data-theme")==="dark"?"light":"dark";
+ setTheme(now); toast(now==="dark"?"Dark theme on":"Light theme on",2500);
+};
+setTheme(document.documentElement.getAttribute("data-theme")||"dark");
 
 blocks=load();history=loadHistory();ensureSeasons();autoResetStale();if(pruneDated())save();runMigrations();render();autoRepairOnce();pullState();
 </script></body></html>
