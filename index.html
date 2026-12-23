@@ -35,6 +35,11 @@ button.dng{color:#d92d20}
 .nt-row input[type=checkbox]{margin:2px 0 0;flex:0 0 auto;accent-color:var(--ac);width:15px;height:15px}
 .nt-t{flex:1;min-width:0;word-break:break-word;white-space:pre-wrap}
 .nt-x{background:transparent;border:0;color:var(--mu);font-size:14px;line-height:1;padding:0 2px;cursor:pointer;flex:0 0 auto}
+.season-list{display:flex;flex-direction:column;gap:8px;margin-top:10px}
+.season-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 11px;border:1px solid var(--ln2);border-radius:10px;background:var(--sf)}
+.season-row b{font-size:13.5px}
+.season-acts{display:flex;align-items:center;gap:6px}
+.season-acts button{padding:5px 10px;font-size:12px}
 .nt-x:hover{color:#d92d20}
 .nt-add{display:flex;gap:6px;align-items:stretch}
 .nt-add input{flex:1;min-width:0;font:inherit;font-size:13px;padding:8px 10px;border-radius:9px;border:1px solid var(--ln2);background:var(--sf);color:var(--tx)}
@@ -323,14 +328,14 @@ dialog{padding:20px;border-radius:16px;box-shadow:0 20px 48px #0002}
 </style></head>
 <body data-sec="schedule"><canvas id="confettiCanvas"></canvas><div class="wrap">
 <header class="top">
- <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Life Tracker</div>
+ <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Life Tracker <span id="bv" class="sub" title="App version">v15</span></div>
  <div class="top-actions">
   <span id="net" role="status" style="display:none">Offline</span>
   <details class="menu" id="trackerMenu">
    <summary>More</summary>
    <div class="menu-items">
     <button id="bsync">Link sync</button><button id="bnot">Notifications</button><button id="btest" style="display:none">Test notification</button>
-    <button id="bexp">Export JSON</button><button id="bimp">Import JSON</button>
+    <button id="bseasons">Seasons</button><button id="bexp">Export JSON</button><button id="bimp">Import JSON</button>
     <button id="bref" style="display:none">Refresh</button><button class="dng" id="brst" style="display:none">Reset to default schedule</button>
    </div>
   </details>
@@ -359,7 +364,6 @@ dialog{padding:20px;border-radius:16px;box-shadow:0 20px 48px #0002}
     <header>
      <h2 id="agenda-title">Day agenda</h2>
      <div class="schedule-actions">
-      <button type="button" id="scheduleDayChanged" hidden>Day changed</button>
       <button type="button" id="nowBtn">Jump to now</button>
       <button type="button" id="viewBtn" aria-pressed="false">Timeline</button>
       <button type="button" id="bfit">Wide view</button>
@@ -469,6 +473,20 @@ dialog{padding:20px;border-radius:16px;box-shadow:0 20px 48px #0002}
    <button class="pri" type="submit" id="saveDayChange">Review overlaps</button>
   </div>
  </form>
+</dialog>
+<dialog id="seasonsDialog" aria-labelledby="seasonsTitle">
+ <h2 id="seasonsTitle">Seasons</h2>
+ <p class="sub">Whole weeks you can switch between — school term, break, exam season. History and notes are never touched.</p>
+ <div id="seasonsList" class="season-list"></div>
+ <div class="fr" style="margin-top:14px">
+  <label for="seasonName">Name it</label>
+  <input type="text" id="seasonName" maxlength="40" placeholder="e.g. Exam season" autocomplete="off">
+ </div>
+ <div class="err" id="seasonsError" role="status"></div>
+ <div class="btns">
+  <button type="button" id="seasonSaveNew">Save as new season</button>
+  <button type="button" class="pri" id="seasonClose">Close</button>
+ </div>
 </dialog>
 <div id="toast" role="status"></div>
 <div id="doneUndo" hidden><span role="status">Block marked done</span><button type="button" id="undoDone">Undo</button></div>
@@ -749,8 +767,8 @@ function shownBlocks(){
  });
 }
 // Everything already on a given date+weekday, ignoring an occurrence that was moved away.
-function blocksOnDate(dk,di,source=blocks){
- return source.filter(b=>{
+function blocksOnDate(dk,di){
+ return blocks.filter(b=>{
   if(b.date)return b.date===dk;
   if(b.day!==di)return false;
   if(b.mv&&b.mv===dk)return false;
@@ -759,8 +777,7 @@ function blocksOnDate(dk,di,source=blocks){
 }
 function freeStartFor(dk,di,fromMins,dur,reserved=[]){
  const S=full?0:300,E=full?1440:1380;
- const scheduled=dk===todayKeyWAT()?todayBlocks().filter(b=>!b.reviewAction):blocksOnDate(dk,di);
- const busy=scheduled.concat(reserved.filter(b=>b.date===dk)).map(b=>[Math.max(b.start,S),Math.min(b.end,E)]).filter(x=>x[1]>x[0]).sort((a,z)=>a[0]-z[0]);
+ const busy=blocksOnDate(dk,di).concat(reserved.filter(b=>b.date===dk)).map(b=>[Math.max(b.start,S),Math.min(b.end,E)]).filter(x=>x[1]>x[0]).sort((a,z)=>a[0]-z[0]);
  let t=Math.max(S,Math.ceil(fromMins/30)*30);
  for(;t+dur<=E;t+=30){if(!busy.some(x=>t<x[1]&&t+dur>x[0]))return t}
  return null;
@@ -1125,12 +1142,18 @@ function loadHistory(){
 }
 function saveHistory(){try{localStorage.setItem(HIST_KEY,JSON.stringify(history))}catch(e){}}
 function recordDateSnapshot(dk){
- const record=history[dk];
- const today=todayKeyWAT();
- if(record?.reviewed&&dk!==today)return;
- const day=weekdayOfKey(dk);
- const dayBlocks=record?.reviewed?todayBlocks():blocksOnDate(dk,day);
- history[dk]=normalizeHistory({[dk]:{...record,date:dk,updatedAt:lagosNow().toISOString(),blocks:dayBlocks}})[dk];
+ if(history[dk]?.reviewed)return;
+ const now=lagosNow();
+ const dayIdx=new Date(dk+"T12:00:00").getDay();
+ const dayBlocks=blocksOnDate(dk,dayIdx).map(b=>({
+  id:b.id,day:b.day,title:b.title,cat:b.cat,tag:b.tag,status:b.status||"Planned",start:b.start,end:b.end,
+  prop:b.prop,date:b.date,mv:b.mv,link:b.link,notes:(b.notes||[]).map(n=>({...n}))
+ }));
+ const doneMins=dayBlocks.filter(b=>b.status=="Done").reduce((s,b)=>s+(b.end-b.start),0);
+ const missedMins=dayBlocks.filter(b=>b.status=="Missed").reduce((s,b)=>s+(b.end-b.start),0);
+ const plannedMins=dayBlocks.reduce((s,b)=>s+(b.end-b.start),0);
+ const floorsMet=CORE.filter(c=>dayBlocks.filter(b=>b.cat==c&&b.status=="Done").reduce((s,b)=>s+(b.end-b.start),0)>=30).length;
+ history[dk]={date:dk,dayName:FULLD[dayIdx],updatedAt:now.toISOString(),doneMins,missedMins,plannedMins,floorsMet,blocks:dayBlocks};
  saveHistory();
 }
 
@@ -1189,10 +1212,9 @@ function computeStreak(){
 
 function renderPulseBanner(){
  const td=todayIdx(),nowM=nowMinutesWAT();
- const src=todayBlocks().filter(b=>!b.reviewAction);
- const active=src.filter(b=>b.start<=nowM&&b.end>nowM);
- const cur=active.find(b=>b.actual)||active[0];
- const next=src.filter(b=>b.start>nowM).sort((a,z)=>a.start-z.start)[0];
+ const src=shownBlocks();
+ const cur=src.find(b=>b.day==td&&b.start<=nowM&&b.end>nowM);
+ const next=src.filter(b=>b.day==td&&b.start>nowM).sort((a,z)=>a.start-z.start)[0];
  const streak=computeStreak();
  const focusMsg=cur
   ?`<b>Now (${fmt(nowM)} WAT):</b> ${esc(splitT2(cur.title)[0])} <span class="sub">(${Math.max(1,cur.end-nowM)}m left)</span>`
@@ -1238,33 +1260,10 @@ function scheduleDayKey(day){
 function scheduleDayRecord(day){
  return history[scheduleDayKey(day)];
 }
-function isReviewedBlock(record,b){
- return b.actual||!!b.reviewAction||
-  record.blocks.some(log=>log.actual&&log.start<b.end&&log.end>b.start);
-}
 function inReviewedWindow(date,b){
  const record=history[date];
- if(!record?.reviewed)return false;
- const archived=date===todayKeyWAT()?archiveBlock(date,b.id):b;
- return !!archived&&isReviewedBlock(record,archived);
-}
-function todayBlocks(source=blocks,records=history){
- const date=todayKeyWAT();
- const live=blocksOnDate(date,weekdayOfKey(date),source);
- const record=records[date];
- if(!record?.reviewed)return live;
- const reviewed=record.blocks.filter(b=>isReviewedBlock(record,b));
- const ids=new Set(reviewed.map(b=>b.id));
- return reviewed.concat(live.filter(b=>!ids.has(b.id))).sort((a,b)=>a.start-b.start||a.end-b.end||a.id.localeCompare(b.id));
-}
-function refreshReviewedToday(records,source){
- const date=todayKeyWAT();
- const record=records[date];
- if(!record?.reviewed)return records;
- const dayBlocks=todayBlocks(source,records);
- if(equal(record.blocks,dayBlocks))return records;
- const snapshot=normalizeHistory({[date]:{...record,blocks:dayBlocks}})[date];
- return {...records,[date]:snapshot};
+ return !!record?.reviewed&&(b.actual||!!b.reviewAction||
+  record.blocks.some(log=>log.actual&&log.start<b.end&&log.end>b.start));
 }
 function archiveBlock(date,id){
  return history[date]?.blocks.find(b=>b.id===id);
@@ -1273,11 +1272,10 @@ function reviewedScheduleDay(day){
  return !!scheduleDayRecord(day)?.reviewed;
 }
 function readOnlyScheduleDay(day){
- return !!scheduleWeek||(reviewedScheduleDay(day)&&scheduleDayKey(day)!==todayKeyWAT());
+ return reviewedScheduleDay(day)||!!scheduleWeek;
 }
 function scheduleBlocks(day){
  const record=scheduleDayRecord(day);
- if(scheduleDayKey(day)===todayKeyWAT())return todayBlocks();
  if(record?.reviewed||(scheduleWeek&&record))return record.blocks;
  if(!scheduleWeek)return SHOWN.filter(b=>b.day===day);
  const date=scheduleDayKey(day);
@@ -1308,7 +1306,7 @@ function blockWeekday(el){
 }
 function scheduleBlock(el){
  const day=blockWeekday(el);
- return scheduleBlocks(day).find(b=>b.id===el.dataset.id);
+ return (readOnlyScheduleDay(day)?scheduleBlocks(day):blocks).find(b=>b.id===el.dataset.id);
 }
 
 function scrollToCurrentTime(){
@@ -1345,7 +1343,6 @@ function renderScheduleHeader(td){
  $("bfit").hidden=!all&&!timeline;
  const reviewed=!all&&reviewedScheduleDay(day);
  $("nowBtn").hidden=!!scheduleWeek||(!all&&day!==td);
- $("scheduleDayChanged").hidden=all||scheduleDayKey(day)!==todayKeyWAT();
  $("badd").hidden=section==="schedule"&&(!all?readOnlyScheduleDay(day):!!scheduleWeek);
  $("reviewedNotice").hidden=!reviewed&&!scheduleWeek;
  $("reviewedNotice").querySelector("span").textContent=reviewed?"Reviewed day · Saved in History":"Viewing another week";
@@ -1359,7 +1356,7 @@ function renderScheduleHeader(td){
 function renderVerticalDay(d,S,E,nowM){
  const curSlot=Math.floor((nowM-S)/30);
  const date=scheduleDayKey(d),reviewed=reviewedScheduleDay(d);
- const readOnly=readOnlyScheduleDay(d),archive=reviewed&&date!==todayKeyWAT();
+ const readOnly=readOnlyScheduleDay(d);
  const dayBlocks=scheduleBlocks(d).filter(b=>b.start<E&&b.end>S);
  const zDay=ZONES.filter(z=>z.day==d);
  let out=`<div class="vgrid" data-d="${d}">`;
@@ -1375,7 +1372,7 @@ function renderVerticalDay(d,S,E,nowM){
    const c=CATS[b.cat]||CATS.buffer;
    const stCls=`${c[3]?" k":""}${b.reviewAction?" reviewed":""}${b.status=="Done"?" done":b.status=="Missed"?" missed":""}${fCat&&fCat!=b.cat?" dim":""}${selId==b.id?" sel":""}`;
    const mark=b.status=="Done"?"✓ ":b.status=="Missed"?"✕ ":"";
-   return`<div class="vblock-row"><button type="button" class="vblk${stCls}" data-id="${esc(b.id)}" style="--h:${c[1]};--s:${c[2]}%"><b>${mark}${b.tag==="anchor"?"★ ":""}${esc(b.title)}${(b.notes&&b.notes.filter(n=>!n.done).length)?`<span class="ntb v">📝 ${b.notes.filter(n=>!n.done).length}</span>`:""}</b><small>${fmt(b.start)}–${fmt(b.end)} · ${c[0]}${readOnly||inReviewedWindow(date,b)?" · "+historyStatus(b):b.prop?" · Proposed":""}${b.rescheduledTo?" · Moved to "+esc(b.rescheduledTo):""}</small></button>${b.status==="Done"||(reviewed?inReviewedWindow(date,b):readOnly)?"":`<button type="button" class="quick-done" data-done="${esc(b.id)}"${archive?' data-archive-date="'+date+'"':""} aria-label="Mark ${esc(b.title)} done">Done</button>`}</div>`;
+   return`<div class="vblock-row"><button type="button" class="vblk${stCls}" data-id="${esc(b.id)}" style="--h:${c[1]};--s:${c[2]}%"><b>${mark}${b.tag==="anchor"?"★ ":""}${esc(b.title)}${(b.notes&&b.notes.filter(n=>!n.done).length)?`<span class="ntb v">📝 ${b.notes.filter(n=>!n.done).length}</span>`:""}</b><small>${fmt(b.start)}–${fmt(b.end)} · ${c[0]}${readOnly?" · "+historyStatus(b):b.prop?" · Proposed":""}${b.rescheduledTo?" · Moved to "+esc(b.rescheduledTo):""}</small></button>${b.status==="Done"||(reviewed?inReviewedWindow(date,b):readOnly)?"":`<button type="button" class="quick-done" data-done="${esc(b.id)}"${reviewed?' data-archive-date="'+date+'"':""} aria-label="Mark ${esc(b.title)} done">Done</button>`}</div>`;
   }).join("");
   out+=`<div class="vrow${m%60===0?" hr-mark":""}${isNow?" now-row":""}" data-slot="${idx}"><div class="vtime">${fmt(m)}</div><div class="vslots">${zHtml}${bHtml}</div></div>`;
  }
@@ -1638,7 +1635,7 @@ function historyStatus(b){
  return b.reviewAction||(b.actual?(b.cat==="unexpected"?"Logged":"Done · Logged"):b.status||"Planned");
 }
 function dayChangedButton(date){
- if(date>todayKeyWAT())return "";
+ if(date>=todayKeyWAT())return "";
  return `<div class="day-change-actions"><button type="button" id="dayChanged">Day changed</button>
   ${history[date]?.reviewed?`<button type="button" data-show-date="${esc(date)}">View in Schedule</button>`:""}</div>`;
 }
@@ -1647,7 +1644,6 @@ function rescheduledLink(b){
  return date?` <button type="button" class="destination-button" data-show-date="${date}">View destination</button>`:"";
 }
 function historyDayBlocks(date){
- if(date===todayKeyWAT())return todayBlocks();
  if(history[date])return history[date].blocks;
  const day=weekdayOfKey(date);
  const source=blocksOnDate(date,day);
@@ -1658,7 +1654,7 @@ function historyDayBlocks(date){
 
 let dayChange=null;
 function openDayChange(date){
- if(!date||date>todayKeyWAT())return;
+ if(!date||date>=todayKeyWAT())return;
  dayChange={date};
  $("dayChangeForm").reset();
  $("dayChangeDate").textContent=FULLD[weekdayOfKey(date)]+", "+date+" · Lagos (WAT)";
@@ -1722,7 +1718,7 @@ function reviewDayChange(){
 
 function proposeDayMoves(){
  const moves=new Map();
- const reserved=[{...dayChange.actual,date:dayChange.date}];
+ const reserved=[];
  for(const select of $("dayChangeReview").querySelectorAll("[data-review-index]")){
   const index=Number(select.dataset.reviewIndex);
   const label=$("changeSlot"+index);
@@ -1780,8 +1776,8 @@ function saveDayChange(){
  updated.push(actual);
  const snapshot=normalizeHistory({[date]:{date,updatedAt:new Date().toISOString(),reviewed:true,
   blocks:updated.sort((a,b)=>a.start-b.start)}})[date];
+ const nextHistory={...history,[date]:snapshot};
  const nextBlocks=blocks.concat(copies);
- const nextHistory=refreshReviewedToday({...history,[date]:snapshot},nextBlocks);
  let previousBlocks, wroteBlocks=false;
  try{
   if(copies.length){
@@ -1803,7 +1799,7 @@ function saveDayChange(){
  syncSoon();
  $("dayChangeDialog").close();
  render();
- (section==="schedule"?$("scheduleDayChanged"):$("dayChanged"))?.focus({preventScroll:true});
+ $("dayChanged")?.focus({preventScroll:true});
  toast("Saved "+FULLD[weekdayOfKey(date)]+" in History");
 }
 $("dayChangeForm").onsubmit=e=>{
@@ -1880,7 +1876,6 @@ $("pulseClose").onclick=()=>{$("pulseBanner").style.display="none"};
 $("todayBtn").onclick=()=>{scheduleWeek=null;setScheduleDay(todayIdx())};
 $("weekBtn").onclick=()=>setScheduleDay(fDay==="all"?(scheduleWeek?0:todayIdx()):"all");
 $("openScheduleHistory").onclick=()=>openHistoryDate(scheduleDayKey(qDay()));
-$("scheduleDayChanged").onclick=()=>openDayChange(todayKeyWAT());
 $("dstat").onclick=e=>{
  const day=e.target.closest("[data-day]")?.dataset.day;
  if(day===undefined)return;
@@ -1937,8 +1932,8 @@ $("grid").onclick=e=>{
  showInfo(b);
  document.querySelectorAll(".blk.sel, .vblk.sel").forEach(x=>x.classList.remove("sel"));
  bl.classList.add("sel");
- if(!readOnlyScheduleDay(day))openDetail(b);
- else if(reviewedScheduleDay(day))openDetail(b,date);
+ if(reviewedScheduleDay(day))openDetail(b,date);
+ else if(!readOnlyScheduleDay(day))openDetail(b);
 };
 $("calb").addEventListener("click",e=>{
  if(e.target.closest("#calPrev")){if(calMonth===0){calMonth=11;calYear--}else calMonth--;renderCalendar();return}
@@ -2054,8 +2049,7 @@ function heatHtml(vis){
 function weeklyProgress(){
  const live=shownBlocks();
  return DAYS.flatMap((_,day)=>{
-  const date=occKey(day),reviewed=history[date];
-  if(date===todayKeyWAT())return todayBlocks().filter(countsTowardProgress);
+  const reviewed=history[occKey(day)];
   return reviewed?.reviewed?reviewed.blocks.filter(countsTowardProgress):live.filter(b=>b.day===day);
  });
 }
@@ -2200,9 +2194,11 @@ function getSyncBase(){
  try{return JSON.parse(localStorage.getItem(SYNC_BASE))}catch(e){return null}
 }
 function mergeSchedule(base,local,remote){
- const nextBlocks=(base?mergeItems(base.blocks,local.blocks,remote.blocks,mergeBlock):mergeLegacyBlocks(local.blocks,remote.blocks)).sort(byTime);
- const nextHistory=mergeHistory(base?.history||{},local.history,remote.history);
- return {blocks:nextBlocks,history:refreshReviewedToday(nextHistory,nextBlocks),week:local.week};
+ return {
+  blocks:(base?mergeItems(base.blocks,local.blocks,remote.blocks,mergeBlock):mergeLegacyBlocks(local.blocks,remote.blocks)).sort(byTime),
+  history:mergeHistory(base?.history||{},local.history,remote.history),
+  week:local.week
+ };
 }
 
 async function readRemote(key){
@@ -2392,14 +2388,14 @@ function openFromLink(){
 }
 if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js").catch(()=>{})}
 if(hasPush()&&Notification.permission=="granted"){$("bnot").textContent="🔔 On";$("btest").style.display=""}
-window.addEventListener("storage",e=>{if(e.key==KEY){blocks=load();render()}if(e.key==HIST_KEY){history=loadHistory();render()}});
+window.addEventListener("storage",e=>{if(e.key==KEY){blocks=load();render()}if(e.key==HIST_KEY){history=loadHistory();renderCalendar()}});
 window.APP_BUILD="v15";
 
 // ---- in-app reminder: works with no connection at all ----
 function checkLocalReminder(){
  if(document.hidden)return;
- const now=nowMinutesWAT();
- const b=todayBlocks().find(x=>!x.actual&&!x.reviewAction&&x.status==="Planned"&&x.start<=now&&x.start>now-3);
+ const now=nowMinutesWAT(),d=todayIdx();
+ const b=blocks.find(x=>x.day===d&&x.status==="Planned"&&x.start<=now&&x.start>now-3);
  if(!b)return;
  const k="wat-reminded:"+todayKeyWAT()+":"+b.id;
  try{if(localStorage.getItem(k))return;localStorage.setItem(k,"1")}catch(e){}
@@ -2422,5 +2418,210 @@ window.addEventListener("offline",()=>{setNet();toast("⚡ Offline — your tick
 window.addEventListener("online",()=>{setNet();pullState()});
 setInterval(()=>{if(!document.hidden)pullState()},15000);
 setTimeout(setNet,300);
-blocks=load();history=loadHistory();autoResetStale();if(pruneDated())save();runMigrations();render();autoRepairOnce();pullState();
+// ================= seasons: switchable whole-week templates =================
+const SEASONS_KEY="wat-seasons-v1",SEASON_ACTIVE_KEY="wat-season-active";
+const BREAK_SEED=[
+  [0,300,420,"Morning Prayer Block","ministry"],
+  [0,420,540,"Message & Meditation: listen, pause, meditate","spiritual"],
+  [0,540,570,"Break (30 min)","buffer"],
+  [0,570,630,"Catch up on videos: Alex Omozi, Lila Omozi, downloaded videos","leader"],
+  [0,720,840,"Reading","skills"],
+  [0,840,870,"Lunch / Rest","buffer"],
+  [0,870,930,"Leadership session: John Maxwell playlist or a leadership book, then reflect on ministry and what to implement","leader"],
+  [0,930,960,"Follow up with my guys: Word Experience starts at 4:00, remind them and confirm who is coming","leader"],
+  [0,960,1050,"Word Experience (until ~5:30 PM)","church"],
+  [0,1050,1080,"Follow up with disciples: how was the session","leader"],
+  [0,1080,1110,"Dinner","buffer"],
+  [0,1080,1170,"Financial Growth","finance"],
+  [0,1200,1260,"AI Training Class","skills"],
+  [1,300,360,"Leaders Prayer","ministry"],
+  [1,360,420,"Morning Dew / Prayer","ministry"],
+  [1,420,480,"Growth Plan: book reading, Bible reflection","spiritual"],
+  [1,480,570,"Revision: CSC 309 \u2014 notes + worked examples","academic"],
+  [1,570,600,"Break","buffer"],
+  [1,600,720,"Skills & Tech: deep work (AI, design, video)","skills"],
+  [1,720,810,"Lunch / rest","buffer"],
+  [1,810,840,"Growth Plan: book reading, Bible reading or meditation","spiritual"],
+  [1,840,900,"Skills & Tech: AI, design, video, or a quick post for the WhatsApp channel","skills"],
+  [1,900,960,"Leadership: check-in, leadership resource or John Maxwell video, then apply it","leader"],
+  [1,960,990,"Travel to prayer location: chats & follow-ups, or read a book on prayer","buffer"],
+  [1,990,1080,"Prayer at a chosen location","spiritual"],
+  [1,1080,1140,"Travel home (arrive by 7:00 PM)","buffer"],
+  [1,1140,1170,"Unwind: put down bag, change, relax, quick chats & follow-ups","buffer"],
+  [1,1170,1200,"Prepare something to eat","buffer"],
+  [1,1200,1260,"Financial Growth","finance"],
+  [1,1260,1290,"Chats & follow-ups: reply, reach out to my guys","buffer"],
+  [1,1320,1350,"Growth Plan: catch up on anything unfinished from today","spiritual"],
+  [2,300,360,"Leaders Prayer","ministry"],
+  [2,360,420,"Empowerment Hour / Prayer","ministry"],
+  [2,420,450,"Spiritual growth: reflect on Empowerment Hour or read a book","spiritual"],
+  [2,450,510,"Leadership: leadership resource or John Maxwell video, then apply it","leader"],
+  [2,510,600,"Revision: MTH 307 \u2014 notes + past questions","academic"],
+  [2,600,630,"Break","buffer"],
+  [2,630,750,"Skills & Tech: deep work","skills"],
+  [2,750,810,"Lunch / rest","buffer"],
+  [2,810,840,"Lunch / rest: eat, listen to music, or chat","buffer"],
+  [2,840,900,"Skills & Tech: AI, design, video, or a quick post for the WhatsApp channel","skills"],
+  [2,900,960,"Prayer","spiritual"],
+  [2,960,990,"Read a book (spiritual, leadership or finance book; or personal development / time management)","skills"],
+  [2,990,1020,"Chats & follow-ups: reply, reach out to my guys","buffer"],
+  [2,1020,1050,"Open: rest, calls, music","buffer"],
+  [2,1050,1080,"Unwind: put down bag, change, relax","buffer"],
+  [2,1080,1110,"Prepare something to eat","buffer"],
+  [2,1110,1170,"Financial Growth","finance"],
+  [2,1200,1290,"CIDS class","leader"],
+  [2,1290,1350,"Finish Growth Plan: catch up and submit before bed","spiritual"],
+  [2,1350,1380,"Light jog (not every day), shower, bed","buffer"],
+  [3,300,360,"Leaders Prayer","ministry"],
+  [3,360,420,"Empowerment Hour / Prayer","ministry"],
+  [3,420,540,"Revision: MTH 300 + MTH 303","academic"],
+  [3,540,600,"Growth Plan: book reading, Bible reflection","spiritual"],
+  [3,600,720,"Skills & Tech: deep work","skills"],
+  [3,720,750,"Lunch / rest: eat, music, chats & follow-ups","buffer"],
+  [3,810,840,"Growth Plan: book reading, Bible reading or meditation","spiritual"],
+  [3,840,960,"Physical CBS (starts ~2:00, ends ~4:00)","church"],
+  [3,960,1020,"Hang around: catch up, help clear the place","buffer"],
+  [3,1020,1080,"Open: rest before the evening","buffer"],
+  [3,1080,1110,"Unwind: put down bag, change, relax","buffer"],
+  [3,1110,1140,"Prepare something to eat","buffer"],
+  [3,1140,1200,"Financial Growth (Wednesday weekly cycle: time to be confirmed)","finance"],
+  [3,1200,1260,"WealthIQ class","finance"],
+  [3,1260,1320,"Leadership: leadership resource or John Maxwell video, then apply it","leader"],
+  [3,1320,1350,"Chats & follow-ups: reply, reach out to my guys","buffer"],
+  [3,1350,1380,"Shower, wind down, bed","buffer"],
+  [4,300,360,"Leaders Prayer","ministry"],
+  [4,360,420,"Empowerment Hour / Prayer","ministry"],
+  [4,420,450,"Spiritual growth: reflect on Empowerment Hour or read a book","spiritual"],
+  [4,450,480,"Breakfast","buffer"],
+  [4,480,600,"Free Day deep session: active math problem-solving (past questions, problem sets, weak topics)","academic"],
+  [4,600,630,"Break","buffer"],
+  [4,630,720,"Skills & Tech: Version 1 output (AI, design, video or a post for the WhatsApp channel)","skills"],
+  [4,720,750,"Lunch / rest","buffer"],
+  [4,750,840,"Financial Growth: Wealth Plan, finance study, sales or repair execution","finance"],
+  [4,840,870,"Chats & follow-ups: reply, reach out to my guys","buffer"],
+  [4,870,930,"Leadership: mentoring check-ins, leadership resource or John Maxwell video, then apply it","leader"],
+  [4,930,960,"Growth Plan: book reading, Bible reading or meditation","spiritual"],
+  [4,960,1080,"Prayer with a partner (agreed time)","spiritual"],
+  [4,1080,1140,"Travel home (leave by 6:00\u20136:30 PM)","buffer"],
+  [4,1140,1170,"Unwind: put down bag, change, relax","buffer"],
+  [4,1170,1200,"Prepare something to eat","buffer"],
+  [4,1200,1260,"Read a book (spiritual, leadership or finance book; or personal development / time management)","skills"],
+  [4,1260,1290,"Revision: this week's math notes","academic"],
+  [4,1290,1320,"Finish Growth Plan: catch up and submit before bed","spiritual"],
+  [4,1320,1350,"Chats & follow-ups: reply, reach out to my guys","buffer"],
+  [4,1350,1380,"Shower, wind down, bed","buffer"],
+  [5,300,360,"Leaders Prayer","ministry"],
+  [5,360,420,"Prophetic Hour / Prayer","ministry"],
+  [5,420,450,"Spiritual growth: reflect on Prophetic Hour or read a book","spiritual"],
+  [5,450,480,"Breakfast","buffer"],
+  [5,480,600,"Revision: MTH 301 + weekly recap","academic"],
+  [5,600,630,"Break","buffer"],
+  [5,630,750,"Skills & Tech: deep work","skills"],
+  [5,750,810,"Lunch / rest","buffer"],
+  [5,810,840,"Lunch / rest: eat, listen to music, or chat","buffer"],
+  [5,840,900,"Skills & Tech: AI, design, video, or a quick post for the WhatsApp channel","skills"],
+  [5,900,960,"Leadership: check-in, leadership resource or John Maxwell video, then apply it","leader"],
+  [5,960,1050,"Prayer + walk (no school run)","spiritual"],
+  [5,1050,1080,"Unwind: put down bag, change, relax","buffer"],
+  [5,1110,1170,"Financial Growth","finance"],
+  [5,1170,1200,"Growth Plan: Bible reading or meditation","spiritual"],
+  [5,1200,1230,"Chats & follow-ups: reply, reach out to my guys","buffer"],
+  [5,1230,1260,"Weekly review: check what got done, carry over misses, set weekend priorities","buffer"],
+  [5,1260,1350,"Open: rest, music, family or friends","buffer"],
+  [5,1350,1380,"Shower, wind down, bed","buffer"],
+  [6,300,420,"Morning Prayer Block","ministry"],
+  [6,420,450,"Spiritual growth: read a book or meditate and pray quietly","spiritual"],
+  [6,450,480,"Breakfast","buffer"],
+  [6,480,600,"Weekly deep math session: differential equations, linear algebra, vector analysis, numerical methods","academic"],
+  [6,600,630,"Break","buffer"],
+  [6,630,750,"Skills & Tech: Version 1 output (AI, design, video, Jaiy.writes / Perspective)","skills"],
+  [6,750,780,"Lunch","buffer"],
+  [6,780,870,"Financial Growth: Wealth Plan, finance study, sales or repair execution","finance"],
+  [6,870,900,"Rest","buffer"],
+  [6,900,960,"Leadership: check in with my guys, then plan Sunday follow-ups with disciples","leader"],
+  [6,960,1020,"Weekend reset: laundry, tidy up, prepare clothes for Sunday","buffer"],
+  [6,1020,1080,"Open: rest, light jog or catch up with friends","buffer"],
+  [6,1080,1110,"Dinner","buffer"],
+  [6,1110,1170,"Prepare for Online CBS: read the passage and note questions","spiritual"],
+  [6,1170,1200,"Get set and log on","buffer"],
+  [6,1200,1260,"Online CBS","church"],
+  [6,1260,1290,"Chats & follow-ups: reply, reach out to my guys","buffer"],
+  [6,1290,1320,"Plan next week: review the week and adjust blocks","buffer"],
+  [6,1320,1350,"Shower, wind down, early bed for 5:00 AM prayer","buffer"]
+];
+function loadSeasons(){try{const r=localStorage.getItem(SEASONS_KEY);const o=r?JSON.parse(r):null;return o&&typeof o==="object"?o:{}}catch(e){return{}}}
+function saveSeasons(o){try{localStorage.setItem(SEASONS_KEY,JSON.stringify(o))}catch(e){}}
+function activeSeason(){try{return localStorage.getItem(SEASON_ACTIVE_KEY)||""}catch(e){return""}}
+function setActiveSeason(n){try{localStorage.setItem(SEASON_ACTIVE_KEY,n)}catch(e){}}
+// A season is the repeating week only: one-offs (dated blocks) are never captured.
+function seasonSnapshot(){
+ return blocks.filter(b=>!b.date).map(b=>({day:b.day,start:b.start,end:b.end,title:b.title,cat:b.cat,tag:b.tag,
+  prop:!!b.prop,notes:(b.notes||[]).map(n=>({id:uid(),t:n.t,at:n.at||Date.now(),done:false}))}));
+}
+function seedBreak(){
+ return BREAK_SEED.map(r=>normalizeBlock({day:r[0],start:r[1],end:r[2],title:r[3],cat:r[4],status:"Planned"}));
+}
+function ensureSeasons(){
+ const S=loadSeasons();
+ if(!Object.keys(S).length&&blocks.length){
+  S["School term"]={blocks:seasonSnapshot(),savedAt:Date.now()};
+  S["Break"]={blocks:seedBreak(),savedAt:Date.now()};
+  saveSeasons(S);
+  setActiveSeason("School term");
+ }
+}
+function seasonRowHtml(name,S){
+ const it=S[name],n=(it.blocks||[]).length;
+ const d=it.savedAt?new Date(it.savedAt).toLocaleDateString("en-GB",{day:"numeric",month:"short"}):"";
+ const on=name===activeSeason();
+ return `<div class="season-row"><div><b>${esc(name)}</b><div class="sub">${n} blocks${d?" \u00b7 saved "+d:""}</div></div>
+  <div class="season-acts">${on?`<span class="pill done">Active</span>`:`<button type="button" data-season="${esc(name)}">Switch</button>
+  <button type="button" class="nt-x" data-season-del="${esc(name)}" aria-label="Delete ${esc(name)}">\u00d7</button>`}</div></div>`;
+}
+function renderSeasons(){
+ const S=loadSeasons(),names=Object.keys(S);
+ $("seasonsList").innerHTML=names.length?names.map(n=>seasonRowHtml(n,S)).join(""):`<p class="sub">No seasons saved yet.</p>`;
+ $("seasonsError").textContent="";
+}
+function openSeasons(){ renderSeasons(); if(!$("seasonsDialog").open)$("seasonsDialog").showModal(); }
+function switchSeason(name){
+ const S=loadSeasons(); if(!S[name])return;
+ const cur=activeSeason();
+ if(cur&&S[cur]){ S[cur]={blocks:seasonSnapshot(),savedAt:Date.now()}; }  // never lose edits to the season you are in
+ blocks=normalizeList((S[name].blocks||[]).map(b=>({...b,status:"Planned"})));
+ saveSeasons(S); setActiveSeason(name);
+ try{ localStorage.removeItem("wat-status-stamp"); localStorage.setItem("wat-status-week",weekRange().start); }catch(e){}
+ save(); render();
+ $("seasonsDialog").close();
+ toast("Switched to "+name+" \u2014 "+blocks.length+" blocks, all Planned",4500);
+}
+function saveCurrentAsSeason(name){
+ const S=loadSeasons();
+ if(!name)return "Give the season a name first.";
+ const exists=!!S[name];
+ if(exists&&!confirm("Replace the saved \u201c"+name+"\u201d with this week?"))return "";
+ S[name]={blocks:seasonSnapshot(),savedAt:Date.now()};
+ saveSeasons(S); setActiveSeason(name); renderSeasons();
+ return exists?"Updated \u201c"+name+"\u201d":"Saved \u201c"+name+"\u201d with "+S[name].blocks.length+" blocks";
+}
+document.addEventListener("click",e=>{
+ const sw=e.target.closest("[data-season]");
+ if(sw){ const name=sw.dataset.season;
+  if(!confirm("Switch to \u201c"+name+"\u201d?\n\nThis replaces the current week. Statuses reset to Planned. History is kept, and the week you are on now is saved back into \u201c"+(activeSeason()||"current")+"\u201d first."))return;
+  switchSeason(name); return; }
+ const del=e.target.closest("[data-season-del]");
+ if(del){ const name=del.dataset.seasonDel;
+  if(name===activeSeason()){ $("seasonsError").textContent="You cannot delete the season you are in. Switch away first."; return; }
+  if(!confirm("Delete \u201c"+name+"\u201d?"))return;
+  const S=loadSeasons(); delete S[name]; saveSeasons(S); renderSeasons(); return; }
+});
+if($("bseasons"))$("bseasons").onclick=openSeasons;
+if($("seasonClose"))$("seasonClose").onclick=()=>$("seasonsDialog").close();
+if($("seasonSaveNew"))$("seasonSaveNew").onclick=()=>{
+ const msg=saveCurrentAsSeason($("seasonName").value.trim());
+ if(msg){ $("seasonsError").textContent=""; $("seasonName").value=""; toast(msg,4000); }
+ else if(!$("seasonsError").textContent) $("seasonsError").textContent="Give the season a name first.";
+};
+
+blocks=load();history=loadHistory();ensureSeasons();autoResetStale();if(pruneDated())save();runMigrations();render();autoRepairOnce();pullState();
 </script></body></html>
