@@ -420,7 +420,7 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
 </script></head>
 <body data-sec="schedule"><canvas id="confettiCanvas"></canvas><div class="wrap">
 <header class="top">
- <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Life Tracker <span id="bv" class="sub" title="App version">v21</span></div>
+ <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Life Tracker <span id="bv" class="sub" title="App version">v22</span></div>
  <div class="top-actions">
   <span id="net" role="status" style="display:none">Offline</span>
   <details class="menu" id="trackerMenu">
@@ -1263,7 +1263,8 @@ function launchConfetti(){
  const canvas=$("confettiCanvas");if(!canvas||matchMedia("(prefers-reduced-motion: reduce)").matches)return;
  const ctx=canvas.getContext("2d");
  canvas.width=window.innerWidth;canvas.height=window.innerHeight;
- const colors=["#2f5bea","#16a34a","#f59e0b","#ec4899","#8b5cf6","#06b6d4"];
+ const dark=document.documentElement.getAttribute("data-theme")==="dark";
+ const colors=dark?["#2fe3c2","#e6db94","#cba0c6","#92a9b8","#e0a83b","#ff5f8a"]:["#2f5bea","#16a34a","#f59e0b","#ec4899","#8b5cf6","#06b6d4"];
  const pieces=Array.from({length:85},()=>({
   x:canvas.width*(0.2+Math.random()*0.6),
   y:canvas.height*0.25,
@@ -2070,6 +2071,8 @@ function dismissDoneUndo(){
 function markDoneWithUndo(b,keyboard,date){
  const previous=b.status;
  if(!setBlockStatus(b,"Done",date))return;
+ launchConfetti();
+ toast("Marked done ✓ — Nice work!",2500);
  dismissDoneUndo();
  doneUndo={id:b.id,previous,date,week:weekRange().start};
  $("doneUndo").hidden=false;
@@ -2490,7 +2493,7 @@ function openFromLink(){
 if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js").catch(()=>{})}
 if(hasPush()&&Notification.permission=="granted"){$("bnot").textContent="🔔 On";$("btest").style.display=""}
 window.addEventListener("storage",e=>{if(e.key==KEY){blocks=load();render()}if(e.key==HIST_KEY){history=loadHistory();renderCalendar()}});
-window.APP_BUILD="v21";
+window.APP_BUILD="v22";
 
 // ---- in-app reminder: works with no connection at all ----
 function checkLocalReminder(){
