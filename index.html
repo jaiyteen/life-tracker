@@ -329,6 +329,22 @@ dialog{padding:20px;border-radius:16px;box-shadow:0 20px 48px #0002}
 #dayChangeDialog .log-row select{width:auto;max-width:100%}
 .pill.skipped,.pill.rescheduled{background:var(--ln);color:var(--mu)}
 
+.season-list .bk-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--ln)}
+.bk-row .bk-acts{display:flex;gap:6px;flex:none}
+.bk-row button{padding:5px 9px;font-size:12px}
+.ev-row{display:flex;align-items:center;gap:8px;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--ln)}
+.ev-row .ev-t{min-width:0}
+.ev-row .ev-t b{display:block;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ev-row .ev-acts{display:flex;gap:6px;flex:none}
+.ev-row button{padding:6px 10px;font-size:12px}
+.ev-row .ok{color:var(--ok);border-color:var(--ok)}
+.wk-review{display:grid;gap:6px}
+.wk-review .wr-top{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.wk-review .wr-big{font-size:26px;font-weight:700;letter-spacing:-.02em}
+.wk-review .wr-bar{height:8px;border-radius:999px;background:var(--ln);overflow:hidden}
+.wk-review .wr-bar i{display:block;height:100%;background:var(--ac);border-radius:999px}
+.wk-review .wr-note{font-size:12.5px;color:var(--mu)}
+
 /* ================= Dark theme — "grounded / realign" ================= */
 :root[data-theme="dark"]{
  --bg:#0b1524;--sf:#152135;--tx:#eef4fa;--mu:#8ea1ba;
@@ -420,14 +436,14 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
 </script></head>
 <body data-sec="schedule"><canvas id="confettiCanvas"></canvas><div class="wrap">
 <header class="top">
- <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Life Tracker <span id="bv" class="sub" title="App version">v22</span></div>
+ <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Life Tracker <span id="bv" class="sub" title="App version">v23</span></div>
  <div class="top-actions">
   <span id="net" role="status" style="display:none">Offline</span>
   <details class="menu" id="trackerMenu">
    <summary>More</summary>
    <div class="menu-items">
     <button id="bsync">Link sync</button><button id="bnot">Notifications</button><button id="btest" style="display:none">Test notification</button>
-    <button id="bseasons">Seasons</button><button id="btheme">Light theme</button><button id="bexp">Export JSON</button><button id="bimp">Import JSON</button>
+    <button id="bseasons">Seasons</button><button id="bbak">Backups</button><button id="bcheckin">Review check-ins</button><button id="bevening">Evening check-in</button><button id="btheme">Light theme</button><button id="bexp">Export JSON</button><button id="bimp">Import JSON</button>
     <button id="bref" style="display:none">Refresh</button><button class="dng" id="brst" style="display:none">Reset to default schedule</button>
    </div>
   </details>
@@ -495,6 +511,7 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
     <button type="button" id="bcsvWeek">Download week CSV</button>
    </div>
   </div>
+  <div id="wkReview" style="margin:12px 0"></div>
   <div id="wkb"></div>
  </section>
 
@@ -580,6 +597,22 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
   <button type="button" id="seasonSaveNew">Save as new season</button>
   <button type="button" class="pri" id="seasonClose">Close</button>
  </div>
+</dialog>
+<dialog id="backupDialog" aria-labelledby="backupTitle">
+ <h2 id="backupTitle">Backups</h2>
+ <p class="sub">Saved on this device, so they work with no connection. One copy a day, plus one before anything destructive.</p>
+ <div id="backupList" class="season-list"></div>
+ <div class="btns">
+  <button type="button" id="backupNow">Back up now</button>
+  <button type="button" id="backupFile">Save all to a file</button>
+  <button type="button" class="pri" id="backupClose">Close</button>
+ </div>
+</dialog>
+<dialog id="eveningDialog" aria-labelledby="eveningTitle">
+ <h2 id="eveningTitle">Evening check-in</h2>
+ <p class="sub" id="eveningSub">Twenty seconds. What actually happened?</p>
+ <div id="eveningList"></div>
+ <div class="btns"><button type="button" id="eveningClose">Done for now</button></div>
 </dialog>
 <div id="toast" role="status"></div>
 <div id="doneUndo" hidden><span role="status">Block marked done</span><button type="button" id="undoDone">Undo</button></div>
@@ -1613,6 +1646,7 @@ function openIO(mode){
  $("iod").showModal();if(mode=="exp")ta.select();
 }
 function doImport(){
+ captureBackup("before import");
  try{
   const parsed=JSON.parse($("iota").value);
   let src=Array.isArray(parsed)?parsed:(parsed&&(parsed.blocks||parsed.data||parsed.schedule||parsed.items||parsed.blocksList));
@@ -1628,6 +1662,7 @@ function doImport(){
 }
 
 function startNewWeek(){
+ captureBackup("before new week");
  recordDateSnapshot(todayKeyWAT());
  blocks=blocks.filter(b=>!b.date||b.date>=todayKeyWAT());
  blocks=blocks.map(b=>({...b,status:"Planned"}));
@@ -1737,7 +1772,7 @@ function historyStatus(b){
  return b.reviewAction||(b.actual?(b.cat==="unexpected"?"Logged":"Done · Logged"):b.status||"Planned");
 }
 function dayChangedButton(date){
- if(date>=todayKeyWAT())return "";
+ if(date>todayKeyWAT())return "";
  return `<div class="day-change-actions"><button type="button" id="dayChanged">Day changed</button>
   ${history[date]?.reviewed?`<button type="button" data-show-date="${esc(date)}">View in Schedule</button>`:""}</div>`;
 }
@@ -1756,10 +1791,11 @@ function historyDayBlocks(date){
 
 let dayChange=null;
 function openDayChange(date){
- if(!date||date>=todayKeyWAT())return;
+ if(!date||date>todayKeyWAT())return;
  dayChange={date};
  $("dayChangeForm").reset();
- $("dayChangeDate").textContent=FULLD[weekdayOfKey(date)]+", "+date+" · Lagos (WAT)";
+ const isToday=date===todayKeyWAT();
+ $("dayChangeDate").textContent=FULLD[weekdayOfKey(date)]+", "+date+" · Lagos (WAT)"+(isToday?" · the rest of today":"");
  $("actualCategory").value="buffer";
  editDayChangeActivity();
  $("dayChangeDialog").showModal();
@@ -2493,7 +2529,7 @@ function openFromLink(){
 if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js").catch(()=>{})}
 if(hasPush()&&Notification.permission=="granted"){$("bnot").textContent="🔔 On";$("btest").style.display=""}
 window.addEventListener("storage",e=>{if(e.key==KEY){blocks=load();render()}if(e.key==HIST_KEY){history=loadHistory();renderCalendar()}});
-window.APP_BUILD="v22";
+window.APP_BUILD="v23";
 
 // ---- in-app reminder: works with no connection at all ----
 function checkLocalReminder(){
@@ -2692,6 +2728,7 @@ function renderSeasons(){
 }
 function openSeasons(){ renderSeasons(); if(!$("seasonsDialog").open)$("seasonsDialog").showModal(); }
 function switchSeason(name){
+ captureBackup("before season switch");
  const S=loadSeasons(); if(!S[name])return;
  const cur=activeSeason();
  if(cur&&S[cur]){ S[cur]={blocks:seasonSnapshot(),savedAt:Date.now()}; }  // never lose edits to the season you are in
@@ -2763,6 +2800,209 @@ if($("btheme"))$("btheme").onclick=()=>{
  setTheme(now); toast(now==="dark"?"Dark theme on":"Light theme on",2500);
 };
 setTheme(document.documentElement.getAttribute("data-theme")||"dark");
+if($("bbak"))$("bbak").onclick=openBackups;
+if($("backupClose"))$("backupClose").onclick=()=>$("backupDialog").close();
+if($("backupNow"))$("backupNow").onclick=()=>{captureBackup("manual")&&toast("Backed up");renderBackups()};
+if($("backupFile"))$("backupFile").onclick=()=>downloadSnap(null);
+if($("backupList"))$("backupList").onclick=e=>{
+ const r=e.target.closest("[data-restore]");if(r){restoreSnap(r.dataset.restore);return}
+ const d=e.target.closest("[data-download]");if(d){downloadSnap(d.dataset.download);return}
+};
+if($("bcheckin"))$("bcheckin").onclick=()=>{checkInsPresent()?removeCheckIns():addCheckIns()};
+if($("bevening"))$("bevening").onclick=openEvening;
+if($("eveningClose"))$("eveningClose").onclick=()=>$("eveningDialog").close();
+if($("eveningList"))$("eveningList").onclick=e=>{
+ const b=e.target.closest("[data-ev]");if(!b)return;
+ const blk=blocks.find(x=>x.id===b.dataset.ev);if(!blk)return;
+ if(setBlockStatus(blk,b.dataset.evS)){if(b.dataset.evS==="Done")launchConfetti();renderEvening()}
+};
 
-blocks=load();history=loadHistory();ensureSeasons();autoResetStale();if(pruneDated())save();runMigrations();render();autoRepairOnce();pullState();
+
+/* ===================== Backups — local, offline ===================== */
+const SNAPS_KEY="wat-snaps-v1", SNAP_MAX=8, SNAP_CEIL=2400000;
+function loadSnaps(){try{const o=JSON.parse(localStorage.getItem(SNAPS_KEY)||"{}");return o&&typeof o==="object"?o:{}}catch(e){return {}}}
+function saveSnaps(o){try{localStorage.setItem(SNAPS_KEY,JSON.stringify(o));return true}catch(e){return false}}
+function captureBackup(reason){
+ try{
+  const S=loadSnaps(),dk=todayKeyWAT();
+  if(S[dk]&&reason==="auto")return false;
+  S[dk]={at:Date.now(),reason:reason||"auto",blocks:blocks.map(b=>({...b})),seasons:JSON.parse(JSON.stringify(loadSeasons()))};
+  let keys=Object.keys(S).sort();
+  while(keys.length>SNAP_MAX){delete S[keys.shift()]}
+  while(JSON.stringify(S).length>SNAP_CEIL&&keys.length>1){delete S[keys.shift()]}
+  return saveSnaps(S);
+ }catch(e){return false}
+}
+function snapLabel(dk){
+ const t=loadSnaps()[dk]; if(!t)return dk;
+ const d=new Date(t.at);
+ const day=FULLD[weekdayOfKey(dk)]||"";
+ return day+" "+dk;
+}
+function renderBackups(){
+ const S=loadSnaps(),keys=Object.keys(S).sort().reverse(),el=$("backupList");
+ if(!el)return;
+ if(!keys.length){el.innerHTML='<p class="sub">No backups yet. One is saved automatically each day you open the app.</p>';return}
+ el.innerHTML=keys.map((k,i)=>{
+  const t=S[k],n=(t.blocks||[]).length;
+  const when=new Date(t.at).toLocaleTimeString("en-GB",{hour:"2-digit",minute:"2-digit"});
+  const why=t.reason&&t.reason!=="auto"?t.reason:"daily";
+  return '<div class="bk-row"><div><b>'+esc(snapLabel(k))+(i===0?' <span class="sub">(latest)</span>':'')+'</b>'+
+   '<div class="sub">'+when+' · '+n+' blocks · '+esc(why)+'</div></div>'+
+   '<div class="bk-acts"><button type="button" data-restore="'+esc(k)+'">Restore</button>'+
+   '<button type="button" data-download="'+esc(k)+'">File</button></div></div>';
+ }).join("");
+}
+function openBackups(){renderBackups();$("backupDialog").showModal()}
+function restoreSnap(dk){
+ const S=loadSnaps(),t=S[dk]; if(!t)return;
+ if(!confirm("Restore the backup from "+dk+"?\n\nThat is "+((t.blocks||[]).length)+" blocks. The week you have now is backed up first, so this can be undone."))return;
+ captureBackup("before restore");
+ try{
+  if(t.seasons&&typeof t.seasons==="object"){saveSeasons(t.seasons)}
+  blocks=normalizeList((t.blocks||[]).map(b=>({...b})));
+  try{localStorage.removeItem("wat-status-stamp")}catch(e){}
+  save(); render(); ensureSeasons();
+  $("backupDialog").close();
+  toast("Restored "+blocks.length+" blocks from "+dk,4500);
+ }catch(e){toast("Could not restore that backup")}
+}
+function downloadSnap(dk){
+ const S=loadSnaps(),t=dk?S[dk]:S; if(!t)return;
+ const name=dk?("life-tracker-backup-"+dk+".json"):"life-tracker-backups.json";
+ const body=JSON.stringify(dk?{version:1,tz:"Africa/Lagos",blocks:t.blocks,seasons:t.seasons,savedAt:t.at}:{version:1,tz:"Africa/Lagos",backups:S},null,1);
+ const a=document.createElement("a");
+ a.href=URL.createObjectURL(new Blob([body],{type:"application/json"}));
+ a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),4000);
+ toast("Saved "+name,3000);
+}
+
+/* ===================== Review check-in blocks (the alarm) ===================== */
+const CHECKIN_KEY="wat-checkins-v1";
+function checkInIds(){try{const a=JSON.parse(localStorage.getItem(CHECKIN_KEY)||"[]");return Array.isArray(a)?a:[]}catch(e){return[]}}
+function saveCheckInIds(a){try{localStorage.setItem(CHECKIN_KEY,JSON.stringify(a))}catch(e){}}
+function busy(day,start,end){return blocks.some(b=>b.day===day&&b.start<end&&b.end>start)}
+function freeSlot(day,want,dur){
+ const from=Math.ceil(want/30)*30;                     // stay on the week's 30-minute grid
+ for(let m=from;m+dur<=1380;m+=30){if(!busy(day,m,m+dur))return m}
+ return null;
+}
+/* An empty slot if there is one; otherwise borrow the first few minutes of a
+   buffer block, which is exactly what buffer time is for. */
+function checkInSlot(day,want,dur){
+ const at=freeSlot(day,want,dur);
+ if(at!==null)return {at,borrowed:false};
+ // Nothing free: share a buffer block that starts at or just before the wanted time.
+ const cand=blocks.filter(b=>b.day===day&&b.cat==="buffer"&&b.start>=want-30&&b.end-b.start>=dur
+    &&!blocks.some(o=>o.id!==b.id&&o.day===day&&o.cat!=="buffer"&&o.start<b.end&&o.end>b.start))
+   .sort((a,b)=>a.start-b.start)[0];
+ if(cand)return {at:cand.start,borrowed:true};
+ return null;   // rather skip the day than place an alarm at the wrong hour
+}
+function checkInsPresent(){const ids=checkInIds();return ids.some(id=>blocks.some(b=>b.id===id))}
+function addCheckIns(){
+ if(checkInsPresent())return toast("Review check-ins are already in the week",3500);
+ captureBackup("before adding check-ins");
+ let added=0,missed=[],borrowed=0,ids=[];
+ const dur=30;   // the week is a 30-minute grid; anything shorter collapses to nothing
+ for(let d=0;d<7;d++){
+  const label=d===0?"Weekly review":"Evening check-in";
+  const want=d===0?1140:1230;
+  const slot=checkInSlot(d,want,dur);
+  if(!slot){missed.push(DAYS[d]);continue}
+  if(slot.borrowed)borrowed++;
+  const blk=normalizeBlock({day:d,start:slot.at,end:slot.at+dur,
+   title:label+(d===0?" — 10 min":" — 20 seconds"),cat:"buffer",tag:"buffer",status:"Planned",prop:false,notes:[]});
+  blocks.push(blk); ids.push(blk.id); added++;
+ }
+ saveCheckInIds(ids);
+ blocks.sort((a,b)=>a.day-b.day||a.start-b.start);
+ save();render();
+ if(added)toast("Added "+added+" check-in"+(added===1?"":"s")+(borrowed?" ("+borrowed+" share a buffer slot)":"")+(missed.length?" · no room on "+missed.join(", "):"")+" — alarms start once they sync",6500);
+ else toast("No free slot for check-ins — trim a block first",5000);
+}
+function removeCheckIns(){
+ const ids=checkInIds(),n=blocks.filter(b=>ids.includes(b.id)).length;
+ if(!n){saveCheckInIds([]);return toast("No check-ins to remove")}
+ if(!confirm("Remove the "+n+" review check-in blocks?"))return;
+ captureBackup("before removing check-ins");
+ blocks=blocks.filter(b=>!ids.includes(b.id));saveCheckInIds([]);save();render();toast("Removed "+n+" check-ins");
+}
+
+/* ===================== Evening check-in ===================== */
+function eveningCandidates(){
+ const d=todayIdx(),dk=todayKeyWAT(),now=nowMinutesWAT();
+ return blocks.filter(b=>(b.date?b.date===dk:b.day===d)&&b.end<=now&&b.status==="Planned")
+  .sort((a,b)=>a.start-b.start);
+}
+function renderEvening(){
+ const list=eveningCandidates(),el=$("eveningList");
+ if(!el)return;
+ el.innerHTML=list.length?list.map(b=>{
+  const [hd]=splitT2(b.title);
+  return '<div class="ev-row"><div class="ev-t"><b>'+esc(hd)+'</b><span class="sub">'+fmt(b.start)+"–"+fmt(b.end)+'</span></div>'+
+   '<div class="ev-acts"><button type="button" class="ok" data-ev="'+esc(b.id)+'" data-ev-s="Done">Done</button>'+
+   '<button type="button" data-ev="'+esc(b.id)+'" data-ev-s="Missed">Missed</button></div></div>';
+ }).join(""):'<p class="sub">Nothing left unanswered from today. Clean day.</p>';
+ $("eveningSub").textContent=list.length?("Twenty seconds. "+list.length+" block"+(list.length===1?"":"s")+" still unanswered."):"Twenty seconds. Nothing outstanding.";
+}
+function openEvening(){
+ try{localStorage.setItem("wat-evening-"+todayKeyWAT(),"1")}catch(e){}
+ renderEvening();$("eveningDialog").showModal();
+}
+function maybeEvening(){
+ if(nowMinutesWAT()<1230)return;
+ try{if(localStorage.getItem("wat-evening-"+todayKeyWAT()))return}catch(e){}
+ if(!eveningCandidates().length)return;
+ openEvening();
+}
+
+/* ===================== Weekly review ===================== */
+function weekKeys(){
+ const today=todayKeyWAT(),idx=todayIdx();
+ const base=new Date(today+"T12:00:00Z");
+ const out=[];
+ for(let i=0;i<7;i++){
+  const d=new Date(base.getTime()+(i-idx)*86400000);
+  out.push(d.toISOString().slice(0,10));
+ }
+ return out;
+}
+function renderWeeklyReview(){
+ const el=$("wkReview"); if(!el)return;
+ const keys=weekKeys(),today=todayKeyWAT();
+ let done=0,missed=0,planned=0,missCat={};
+ for(const k of keys){
+  if(k===today){
+   for(const b of blocks){
+    if(b.date&&b.date!==k)continue;
+    const mins=Math.max(0,b.end-b.start);
+    if(b.status==="Done")done+=mins;
+    else if(b.status==="Missed"){missed+=mins;missCat[b.cat]=(missCat[b.cat]||0)+mins}
+    if(b.status!=="Done"&&b.status!=="Missed")planned+=mins;
+   }
+  }else if(history[k]){
+   done+=Math.max(0,history[k].doneMins||0);missed+=Math.max(0,history[k].missedMins||0);
+  }
+ }
+ const total=done+missed+planned;
+ const pct=total?Math.round(done/total*100):0;
+ const top=Object.entries(missCat).sort((a,b)=>b[1]-a[1]).slice(0,2)
+   .map(([c,m])=>((CATS[c]||CATS.buffer)[0]+" "+Math.round(m/60*10)/10+"h"));
+ const hrs=m=>Math.round(m/60*10)/10;
+ const dayName=FULLD[todayIdx()];
+ el.innerHTML='<div class="card"><div class="wk-review">'+
+  '<div class="wr-top"><span class="wr-big">'+pct+'%</span><span class="sub">of this week executed · '+hrs(done)+'h done · '+hrs(missed)+'h missed</span></div>'+
+  '<div class="wr-bar"><i style="width:'+Math.min(100,pct)+'%"></i></div>'+
+  '<div class="wr-note">'+(total?'':'Nothing logged yet this week. ')+
+   (top.length?'Most missed: '+top.join(" · "):'Nothing missed so far.')+'</div>'+
+  '</div></div>';
+}
+
+/* keep the week-review card in step with every render */
+if(typeof render==="function"){
+ const renderWithReview=render;
+ render=function(){const out=renderWithReview.apply(this,arguments);try{renderWeeklyReview()}catch(e){}return out};
+}
+blocks=load();history=loadHistory();ensureSeasons();autoResetStale();if(pruneDated())save();runMigrations();render();captureBackup("auto");renderWeeklyReview();autoRepairOnce();pullState();setTimeout(maybeEvening,2500);
 </script></body></html>
