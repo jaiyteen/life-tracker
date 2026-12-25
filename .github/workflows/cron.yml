@@ -6,6 +6,8 @@ name: Reminder tick
 on:
   schedule:
     - cron: "*/5 * * * *"   # GitHub's floor is 5 minutes, and it can run late
+  push:
+    branches: [main]        # any commit proves the pipeline end to end
   workflow_dispatch:        # lets you fire one by hand from the Actions tab
 
 jobs:
