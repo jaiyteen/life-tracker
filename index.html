@@ -467,7 +467,7 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
 </script></head>
 <body data-sec="schedule"><canvas id="confettiCanvas"></canvas><div class="wrap">
 <header class="top">
- <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Life Tracker <span id="bv" class="sub" title="App version">v27c</span></div>
+ <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Life Tracker <span id="bv" class="sub" title="App version">v27d</span></div>
  <div class="top-actions">
   <span id="net" role="status" style="display:none">Offline</span>
   
@@ -2601,7 +2601,7 @@ function openFromLink(){
 if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js").catch(()=>{})}
 if(hasPush()&&Notification.permission=="granted"){$("bnot").textContent="🔔 On";$("btest").style.display=""}
 window.addEventListener("storage",e=>{if(e.key==KEY){blocks=load();render()}if(e.key==HIST_KEY){history=loadHistory();renderCalendar()}});
-window.APP_BUILD="v27c";
+window.APP_BUILD="v27d";
 
 // ---- in-app reminder: works with no connection at all ----
 /* Raises a real system notification with no network involved.
@@ -3313,14 +3313,32 @@ function renderQuote(){
  qt.textContent="\u201c"+pool.lines[pick]+"\u201d";
  qs.textContent="\u2014 "+pool.src;
  box.hidden=false;
+ if(typeof scheduleV27==="function")scheduleV27(); /* re-arm on the real block edges */
 }
 
 /* ================= v27: keep it current ================= */
 function v27Tick(){try{autoMode();renderGreeting();renderQuote()}catch(e){}}
-v27Tick();
-setInterval(v27Tick,60000);
-document.addEventListener("visibilitychange",()=>{if(!document.hidden)v27Tick()});
-window.addEventListener("focus",v27Tick);
+/* wake up on the exact minute something actually changes: block edges, theme
+   switches, greeting slot changes. No polling lag, still no network. */
+function nextChangeMs(){
+ const m=nowMinutesWAT(),now=new Date(),cands=[LIGHT_FROM,LIGHT_TO,720,1020,1320];
+ try{
+  const w=blockWindow();
+  if(w)w.blocks.forEach(b=>{cands.push(b.start);cands.push(b.end)});
+ }catch(e){}
+ const nm=cands.filter(x=>x>m).sort((a,z)=>a-z)[0];
+ if(nm===undefined)return null;
+ return Math.max(400,(nm-m)*60000-now.getSeconds()*1000-now.getMilliseconds()+250);
+}
+function scheduleV27(){
+ clearTimeout(window.__v27t);
+ const ms=nextChangeMs();
+ window.__v27t=setTimeout(()=>{v27Tick();scheduleV27()},ms==null?60000:ms);
+}
+v27Tick();scheduleV27();
+setInterval(()=>{v27Tick();scheduleV27()},60000); /* safety net only */
+document.addEventListener("visibilitychange",()=>{if(!document.hidden){v27Tick();scheduleV27()}});
+window.addEventListener("focus",()=>{v27Tick();scheduleV27()});
 window.addEventListener("resize",()=>{clearTimeout(window.__gf);window.__gf=setTimeout(fitGreeting,120)});
 window.addEventListener("orientationchange",()=>setTimeout(fitGreeting,250));
 
@@ -3329,6 +3347,6 @@ if(typeof render==="function"){
  const renderWithReview=render;
  render=function(){const out=renderWithReview.apply(this,arguments);try{renderWeeklyReview()}catch(e){}return out};
 }
-blocks=load();history=loadHistory();ensureSeasons();autoResetStale();if(pruneDated())save();runMigrations();render();captureBackup("auto");renderWeeklyReview();autoRepairOnce();pullState();setTimeout(maybeEvening,2500);
-</script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
-<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6f49e761f632fc1',t:'MTc5ODE2Nzg3Mg=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6f49e761f632fc1',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body></html>
+blocks=load();history=loadHistory();ensureSeasons();autoResetStale();if(pruneDated())save();runMigrations();render();captureBackup("auto");renderWeeklyReview();autoRepairOnce();pullState();setTimeout(maybeEvening,2500);try{scheduleV27()}catch(e){}
+</script><script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6f4a814aff7f5de',t:'MTc5ODE2ODI2Ng=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6f4a814aff7f5de',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
+</body></html>
