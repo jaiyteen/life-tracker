@@ -1,1 +1,28 @@
+# A second, independent trigger for the reminder sender.
+# cron-job.org is the primary; if that ever stops, this keeps alarms flowing.
+# /api/cron de-duplicates per block per day, so both firing costs nothing.
+name: Reminder tick
 
+on:
+  schedule:
+    - cron: "*/5 * * * *"   # GitHub's floor is 5 minutes, and it can run late
+  workflow_dispatch:        # lets you fire one by hand from the Actions tab
+
+jobs:
+  tick:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Call the cron endpoint
+        env:
+          APP_KEY: ${{ secrets.APP_KEY }}
+        run: |
+          if [ -z "$APP_KEY" ]; then
+            echo "No APP_KEY secret set - add it under Settings > Secrets and variables > Actions"
+            exit 1
+          fi
+          code=$(curl -s -o body.json -w "%{http_code}" --max-time 20 \
+            "https://life-tracker-two-gules.vercel.app/api/cron?key=${APP_KEY}")
+          echo "HTTP ${code}"
+          cat body.json
+          test "${code}" = "200"
