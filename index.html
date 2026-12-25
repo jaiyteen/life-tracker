@@ -212,10 +212,11 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
 .sec-tabs button{background:transparent;border:0;border-bottom:2px solid transparent;border-radius:0;padding:8px 2px;color:var(--mu);font-weight:600;white-space:nowrap}
 .sec-tabs button.on{border-bottom-color:var(--ac);color:var(--tx)}
 main{padding-top:26px}
-body[data-sec="schedule"] :is(.sec-core,.sec-wk,.sec-cal),
-body[data-sec="core"] :is(.sec-sched,.sec-wk,.sec-cal),
-body[data-sec="week"] :is(.sec-sched,.sec-core,.sec-cal),
-body[data-sec="cal"] :is(.sec-sched,.sec-core,.sec-wk){display:none}
+body[data-sec="schedule"] :is(.sec-core,.sec-wk,.sec-cal,.sec-set),
+body[data-sec="core"] :is(.sec-sched,.sec-wk,.sec-cal,.sec-set),
+body[data-sec="week"] :is(.sec-sched,.sec-core,.sec-cal,.sec-set),
+body[data-sec="cal"] :is(.sec-sched,.sec-core,.sec-wk,.sec-set),
+body[data-sec="set"] :is(.sec-sched,.sec-core,.sec-wk,.sec-cal){display:none}
 h1{font-size:clamp(31px,4vw,49px);line-height:1.04;letter-spacing:-.055em;font-weight:720;margin:0}
 h2{font-size:18px;line-height:1.25;letter-spacing:-.025em;margin:0}
 .week-heading{justify-content:space-between;align-items:end;margin-bottom:20px}
@@ -329,6 +330,17 @@ dialog{padding:20px;border-radius:16px;box-shadow:0 20px 48px #0002}
 #dayChangeDialog .log-row select{width:auto;max-width:100%}
 .pill.skipped,.pill.rescheduled{background:var(--ln);color:var(--mu)}
 
+.set-group{border-top:1px solid var(--ln);padding:12px 0 4px}
+.set-group:first-of-type{border-top:0}
+.set-group h3{margin:0 0 4px;font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:var(--mu)}
+.set-group>.sub{margin:0 0 8px;max-width:52ch}
+.set-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 0}
+.set-row .sub{font-size:12px;max-width:42ch}
+.set-row button{flex:none}
+@media(max-width:430px){
+ .set-row .sub{font-size:11.5px;max-width:34ch}
+ .sec-tabs button{font-size:11.5px}
+}
 .season-list .bk-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--ln)}
 .bk-row .bk-acts{display:flex;gap:6px;flex:none}
 .bk-row button{padding:5px 9px;font-size:12px}
@@ -436,17 +448,10 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
 </script></head>
 <body data-sec="schedule"><canvas id="confettiCanvas"></canvas><div class="wrap">
 <header class="top">
- <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Life Tracker <span id="bv" class="sub" title="App version">v23</span></div>
+ <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Life Tracker <span id="bv" class="sub" title="App version">v24</span></div>
  <div class="top-actions">
   <span id="net" role="status" style="display:none">Offline</span>
-  <details class="menu" id="trackerMenu">
-   <summary>More</summary>
-   <div class="menu-items">
-    <button id="bsync">Link sync</button><button id="bnot">Notifications</button><button id="btest" style="display:none">Test notification</button>
-    <button id="bseasons">Seasons</button><button id="bbak">Backups</button><button id="bcheckin">Review check-ins</button><button id="bevening">Evening check-in</button><button id="btheme">Light theme</button><button id="bexp">Export JSON</button><button id="bimp">Import JSON</button>
-    <button id="bref" style="display:none">Refresh</button><button class="dng" id="brst" style="display:none">Reset to default schedule</button>
-   </div>
-  </details>
+  
   <button class="pri" id="badd">+ Add block</button>
  </div>
 </header>
@@ -456,6 +461,7 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
  <button type="button" data-sec="core" aria-controls="core" aria-pressed="false">Core areas</button>
  <button type="button" data-sec="week" aria-controls="week" aria-pressed="false">Week summary</button>
  <button type="button" data-sec="cal" aria-controls="calendar" aria-pressed="false">History</button>
+ <button type="button" data-sec="set" aria-controls="settings" aria-pressed="false">Settings</button>
 </nav>
 
 <main>
@@ -476,6 +482,7 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
       <button type="button" id="viewBtn" aria-pressed="false">Timeline</button>
       <button type="button" id="bfit">Wide view</button>
       <button type="button" id="b24">Show 24h</button>
+      <button type="button" id="bTodayChange" title="Something changed today — review the rest of the day">Today changed</button>
      </div>
     </header>
     <div class="reviewed-notice" id="reviewedNotice" hidden><span></span><button type="button" id="openScheduleHistory">Open History</button></div>
@@ -513,6 +520,44 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
   </div>
   <div id="wkReview" style="margin:12px 0"></div>
   <div id="wkb"></div>
+ </section>
+
+ <section id="settings" class="panel section-panel set sec-set" aria-labelledby="set-title">
+  <div class="panel-hd"><h2 id="set-title">Settings</h2></div>
+
+  <div class="set-group">
+   <h3>Notifications</h3>
+   <p class="sub">Alarms are sent by the server every five minutes, so they arrive with the app closed. This device has to be subscribed to receive them.</p>
+   <div class="set-row"><div><b>Subscribe this device</b><div class="sub">Allow alerts in this browser</div></div><button type="button" id="bnot">Notifications</button></div>
+   <div class="set-row"><div><b>Test alarm</b><div class="sub">Sends one right now — no schedule involved</div></div><button type="button" id="btest" style="display:none">Test notification</button></div>
+  </div>
+
+  <div class="set-group">
+   <h3>Data</h3>
+   <p class="sub">Backups live in this browser on this device — not on the server, not in any cloud. Export is the only copy that survives losing the phone.</p>
+   <div class="set-row"><div><b>Backups</b><div class="sub">Restore an earlier copy of the week</div></div><button type="button" id="bbak">Open</button></div>
+   <div class="set-row"><div><b>Export JSON</b><div class="sub">Download everything as a file</div></div><button type="button" id="bexp">Export</button></div>
+   <div class="set-row"><div><b>Import JSON</b><div class="sub">Load a file back in</div></div><button type="button" id="bimp">Import</button></div>
+  </div>
+
+  <div class="set-group">
+   <h3>Schedule</h3>
+   <div class="set-row"><div><b>Seasons</b><div class="sub">School term, break, exam season</div></div><button type="button" id="bseasons">Open</button></div>
+   <div class="set-row"><div><b>Review check-ins</b><div class="sub">Add or remove the daily and Sunday review blocks</div></div><button type="button" id="bcheckin">Toggle</button></div>
+   <div class="set-row"><div><b>Evening check-in</b><div class="sub">Twenty seconds: what actually happened</div></div><button type="button" id="bevening">Open</button></div>
+   <div class="set-row"><div><b>Refresh from saved data</b><div class="sub">Reload the week from this device</div></div><button type="button" id="bref" style="display:none">Refresh</button></div>
+   <div class="set-row"><div><b>Reset to the default schedule</b><div class="sub">Throws the week away and starts from the built-in plan</div></div><button type="button" class="dng" id="brst" style="display:none">Reset</button></div>
+  </div>
+
+  <div class="set-group">
+   <h3>Appearance</h3>
+   <div class="set-row"><div><b>Theme</b><div class="sub">Dark is the grounded palette</div></div><button type="button" id="btheme">Light theme</button></div>
+  </div>
+
+  <div class="set-group">
+   <h3>Sync</h3>
+   <div class="set-row"><div><b>Link sync</b><div class="sub">Connect the phone and the laptop with your key</div></div><button type="button" id="bsync">Link</button></div>
+  </div>
  </section>
 
  <section id="calendar" class="panel section-panel cal sec-cal" aria-labelledby="calendar-title">
@@ -600,7 +645,7 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
 </dialog>
 <dialog id="backupDialog" aria-labelledby="backupTitle">
  <h2 id="backupTitle">Backups</h2>
- <p class="sub">Saved on this device, so they work with no connection. One copy a day, plus one before anything destructive.</p>
+ <p class="sub">Stored inside this browser on this device only — not on the server and not in any cloud. Clearing site data deletes them. One copy a day, plus one before anything destructive.</p>
  <div id="backupList" class="season-list"></div>
  <div class="btns">
   <button type="button" id="backupNow">Back up now</button>
@@ -2025,15 +2070,17 @@ $("viewBtn").onclick=()=>{timeline=!timeline;setScheduleDay(fDay)};
 $("b24").onclick=()=>{full=!full;render()};
 $("bfit").onclick=()=>{fit=!fit;render()};
 const trackerMenu=$("trackerMenu");
-trackerMenu.addEventListener("keydown",e=>{
- if(e.key!=="Escape"||!trackerMenu.open)return;
- trackerMenu.open=false;
- trackerMenu.querySelector("summary").focus();
-});
-document.addEventListener("click",e=>{
- if(!trackerMenu.open)return;
- if(!trackerMenu.contains(e.target)||e.target.closest(".menu-items button"))trackerMenu.open=false;
-});
+if(trackerMenu){
+ trackerMenu.addEventListener("keydown",e=>{
+  if(e.key!=="Escape"||!trackerMenu.open)return;
+  trackerMenu.open=false;
+  trackerMenu.querySelector("summary").focus();
+ });
+ document.addEventListener("click",e=>{
+  if(!trackerMenu.open)return;
+  if(!trackerMenu.contains(e.target)||e.target.closest(".menu-items button"))trackerMenu.open=false;
+ });
+}
 $("badd").onclick=()=>{const d=qDay(),s=Math.max(freeSlot(d),0);openEdit({title:"",cat:"skills",day:d,start:s,end:s+60,tag:"floor",status:"Planned",prop:false},true)};
 $("f_dur").onchange=syncDurInputs;
 $("bexp").onclick=()=>openIO("exp");$("bimp").onclick=()=>openIO("imp");
@@ -2529,7 +2576,7 @@ function openFromLink(){
 if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js").catch(()=>{})}
 if(hasPush()&&Notification.permission=="granted"){$("bnot").textContent="🔔 On";$("btest").style.display=""}
 window.addEventListener("storage",e=>{if(e.key==KEY){blocks=load();render()}if(e.key==HIST_KEY){history=loadHistory();renderCalendar()}});
-window.APP_BUILD="v23";
+window.APP_BUILD="v24";
 
 // ---- in-app reminder: works with no connection at all ----
 function checkLocalReminder(){
@@ -2800,6 +2847,7 @@ if($("btheme"))$("btheme").onclick=()=>{
  setTheme(now); toast(now==="dark"?"Dark theme on":"Light theme on",2500);
 };
 setTheme(document.documentElement.getAttribute("data-theme")||"dark");
+if($("bTodayChange"))$("bTodayChange").onclick=()=>openDayChange(todayKeyWAT());
 if($("bbak"))$("bbak").onclick=openBackups;
 if($("backupClose"))$("backupClose").onclick=()=>$("backupDialog").close();
 if($("backupNow"))$("backupNow").onclick=()=>{captureBackup("manual")&&toast("Backed up");renderBackups()};
@@ -2882,7 +2930,7 @@ const CHECKIN_KEY="wat-checkins-v1";
 function checkInIds(){try{const a=JSON.parse(localStorage.getItem(CHECKIN_KEY)||"[]");return Array.isArray(a)?a:[]}catch(e){return[]}}
 function saveCheckInIds(a){try{localStorage.setItem(CHECKIN_KEY,JSON.stringify(a))}catch(e){}}
 function busy(day,start,end){return blocks.some(b=>b.day===day&&b.start<end&&b.end>start)}
-function freeSlot(day,want,dur){
+function freeSlotFrom(day,want,dur){
  const from=Math.ceil(want/30)*30;                     // stay on the week's 30-minute grid
  for(let m=from;m+dur<=1380;m+=30){if(!busy(day,m,m+dur))return m}
  return null;
@@ -2890,7 +2938,7 @@ function freeSlot(day,want,dur){
 /* An empty slot if there is one; otherwise borrow the first few minutes of a
    buffer block, which is exactly what buffer time is for. */
 function checkInSlot(day,want,dur){
- const at=freeSlot(day,want,dur);
+ const at=freeSlotFrom(day,want,dur);
  if(at!==null)return {at,borrowed:false};
  // Nothing free: share a buffer block that starts at or just before the wanted time.
  const cand=blocks.filter(b=>b.day===day&&b.cat==="buffer"&&b.start>=want-30&&b.end-b.start>=dur
