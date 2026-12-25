@@ -449,7 +449,7 @@ dialog{padding:20px;border-radius:16px;box-shadow:0 20px 48px #0002}
 .week-heading .week-actions{margin-left:auto;align-self:flex-start}
 .greet{min-width:0}
 .greet-top{display:flex;align-items:flex-start;gap:8px}
-.greet-top h1{margin:0;font-size:clamp(22px,3.2vw,33px);line-height:1.16;letter-spacing:-.03em;font-weight:720;text-wrap:balance}
+.greet-top h1{margin:0;flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:clamp(19px,3.2vw,33px);line-height:1.18;letter-spacing:-.03em;font-weight:720}
 .mode-ico{margin-top:4px;display:inline-grid;place-items:center;width:30px;height:30px;padding:0;border-radius:999px;border:1px solid var(--ln2);background:var(--sf);color:var(--ac);font-size:15px;line-height:1;cursor:pointer;flex:none}
 .mode-ico:hover{border-color:var(--ac)}
 .mode-ico:focus-visible{outline:2px solid var(--ac);outline-offset:2px}
@@ -457,8 +457,9 @@ dialog{padding:20px;border-radius:16px;box-shadow:0 20px 48px #0002}
 .greet-quote p{margin:0}
 #quoteText{font-size:13.5px;line-height:1.5;color:var(--tx);font-style:italic;text-wrap:pretty}
 #quoteSrc{margin-top:4px!important;font-size:11.5px;color:var(--mu);font-style:normal;letter-spacing:.2px}
+#quoteNext{margin-top:6px!important;font-size:11.5px;color:var(--ac);font-style:normal;font-weight:600;letter-spacing:.2px}
 :root[data-theme="dark"] .mode-ico{background:#1a2740;border-color:#25334e}
-@media(max-width:640px){.greet-quote{max-width:100%}#quoteText{font-size:13px}.mode-ico{width:28px;height:28px;font-size:14px}}
+@media(max-width:640px){.week-heading .greet{flex:1 1 100%;order:1}.week-heading .week-actions{flex:1 1 100%;order:3;margin-left:0;justify-content:flex-end}.week-heading{margin-bottom:14px}.greet-quote{max-width:100%;margin-top:8px;padding-left:10px}#quoteText{font-size:13px;line-height:1.45}#quoteSrc{font-size:11px}.mode-ico{width:28px;height:28px;font-size:14px}}
 </style>
 <script>/* apply the saved theme before the first paint so there is no flash */
 try{document.documentElement.setAttribute("data-theme",localStorage.getItem("wat-theme-v1")||"dark")}
@@ -466,7 +467,7 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
 </script></head>
 <body data-sec="schedule"><canvas id="confettiCanvas"></canvas><div class="wrap">
 <header class="top">
- <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Life Tracker <span id="bv" class="sub" title="App version">v27</span></div>
+ <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Life Tracker <span id="bv" class="sub" title="App version">v27c</span></div>
  <div class="top-actions">
   <span id="net" role="status" style="display:none">Offline</span>
   
@@ -490,7 +491,7 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
    <div class="greet">
     <div class="greet-top"><h1 id="schedule-title">Schedule</h1><button type="button" class="mode-ico" id="modeIco" aria-label="Current mode"><span id="modeGlyph" aria-hidden="true">☾</span></button></div>
     <p class="sub" id="schedule-date"></p>
-    <div class="greet-quote" id="greetQuote" hidden><p id="quoteText"></p><p id="quoteSrc"></p></div>
+    <div class="greet-quote" id="greetQuote" hidden><p id="quoteText"></p><p id="quoteSrc"></p><p id="quoteNext" hidden></p></div>
    </div>
    <div class="week-actions"><button type="button" id="todayBtn">Today</button><button type="button" id="weekBtn" aria-pressed="false">All week</button></div>
   </div>
@@ -2600,7 +2601,7 @@ function openFromLink(){
 if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js").catch(()=>{})}
 if(hasPush()&&Notification.permission=="granted"){$("bnot").textContent="🔔 On";$("btest").style.display=""}
 window.addEventListener("storage",e=>{if(e.key==KEY){blocks=load();render()}if(e.key==HIST_KEY){history=loadHistory();renderCalendar()}});
-window.APP_BUILD="v27";
+window.APP_BUILD="v27c";
 
 // ---- in-app reminder: works with no connection at all ----
 /* Raises a real system notification with no network involved.
@@ -3131,10 +3132,10 @@ if($("modeIco"))$("modeIco").onclick=()=>{
 
 /* ================= v27: greeting ================= */
 const GREET={
- morning:["Good morning, Jaiy.","Morning, Jaiy. Start where it counts.","Good morning, Jaiy \u2014 first things first."],
- afternoon:["Good afternoon, Jaiy.","Afternoon, Jaiy. Keep the streak alive.","Good afternoon, Jaiy \u2014 one block at a time."],
- evening:["Good evening, Jaiy.","Evening, Jaiy. Finish strong.","Good evening, Jaiy \u2014 close the day well."],
- night:["Still up, Jaiy?","Late night, Jaiy. Guard tomorrow.","Easy now, Jaiy. Rest is part of it."]
+ morning:"Good morning, Jaiy.",
+ afternoon:"Good afternoon, Jaiy.",
+ evening:"Good evening, Jaiy.",
+ night:"Goodnight, Jaiy."
 };
 function dayOfYearWAT(){const d=lagosNow();return Math.floor((Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())-Date.UTC(d.getFullYear(),0,0))/86400000)}
 function greetSlot(){const h=Math.floor(nowMinutesWAT()/60);return h<12?"morning":h<17?"afternoon":h<22?"evening":"night"}
@@ -3144,9 +3145,20 @@ function monthLabel(day){
  return M.format(d);
 }
 function renderGreeting(){
- const arr=GREET[greetSlot()]||GREET.morning;
- const g=arr[dayOfYearWAT()%arr.length];
+ const g=GREET[greetSlot()]||GREET.morning;
  const el=$("schedule-title");if(el&&el.textContent!==g)el.textContent=g;
+ fitGreeting();
+}
+/* one line, always: shrink the type until it fits the row */
+function fitGreeting(){
+ const el=$("schedule-title");if(!el)return;
+ el.style.fontSize="";
+ let size=Math.min(33,Math.max(19,Math.round(window.innerWidth*0.052)));
+ el.style.fontSize=size+"px";
+ let guard=0;
+ while(el.scrollWidth>el.clientWidth+1&&size>15&&guard++<40){
+  size-=1;el.style.fontSize=size+"px";
+ }
 }
 
 /* ================= v27: quote for the block you are in ================= */
@@ -3257,19 +3269,48 @@ const QUOTES={
 ]
 }
 };
-function liveBlock(){
- const td=todayIdx(),m=nowMinutesWAT();
+/* the day's own block window: first block start -> last block end */
+function blockWindow(){
+ const td=todayIdx();
  const todays=shownBlocks().filter(b=>b.day==td).sort((a,z)=>a.start-z.start);
  if(!todays.length)return null;
- return todays.find(b=>b.start<=m&&b.end>m)||todays.find(b=>b.start>m)||todays[todays.length-1];
+ return {first:todays[0],last:todays[todays.length-1],blocks:todays};
 }
+function liveBlock(){
+ const w=blockWindow(),m=nowMinutesWAT();
+ if(!w)return null;
+ if(m<w.first.start||m>=w.last.end)return null; /* outside the window: night */
+ return w.blocks.find(b=>b.start<=m&&b.end>m)||w.blocks.find(b=>b.start>m)||w.last;
+}
+/* before the first block and after the last one: a quiet night line, plus what is coming */
+const NIGHT={
+ src:"Dotun Arifalo \u00b7 Get On Fire, Stay On Fire",
+ lines:[
+  "Don't wait for tomorrow, next week, or a more convenient season.",
+  "Morning \u2014 Alignment. Midday \u2014 Recalibration. Evening \u2014 Reflection."
+ ]
+};
 function renderQuote(){
- const box=$("greetQuote"),qt=$("quoteText"),qs=$("quoteSrc");
+ const box=$("greetQuote"),qt=$("quoteText"),qs=$("quoteSrc"),qn=$("quoteNext");
  if(!box||!qt||!qs||typeof QUOTES==="undefined")return;
- const b=liveBlock(),pool=b&&QUOTES[b.cat];
- if(!pool||!pool.lines||!pool.lines.length){box.hidden=true;return}
- const i=(dayOfYearWAT()+Math.floor((b.start||0)/30))%pool.lines.length;
- qt.textContent="\u201c"+pool.lines[i]+"\u201d";
+ const w=blockWindow(),b=liveBlock();
+ let pool=null,pick=0;
+ if(b){
+  pool=QUOTES[b.cat];
+  if(pool&&pool.lines&&pool.lines.length)pick=(dayOfYearWAT()+Math.floor((b.start||0)/30))%pool.lines.length;
+  else pool=null;                                   /* buffer / meals / chats: no quote */
+ }else{
+  pool=NIGHT;                                       /* outside the block window */
+  pick=dayOfYearWAT()%NIGHT.lines.length;
+ }
+ if(qn){
+  if(!b&&w&&w.first){
+   qn.textContent="First block "+fmt(w.first.start)+" \u00b7 "+splitT2(w.first.title)[0];
+   qn.hidden=false;
+  }else qn.hidden=true;
+ }
+ if(!pool){box.hidden=true;return}
+ qt.textContent="\u201c"+pool.lines[pick]+"\u201d";
  qs.textContent="\u2014 "+pool.src;
  box.hidden=false;
 }
@@ -3280,6 +3321,8 @@ v27Tick();
 setInterval(v27Tick,60000);
 document.addEventListener("visibilitychange",()=>{if(!document.hidden)v27Tick()});
 window.addEventListener("focus",v27Tick);
+window.addEventListener("resize",()=>{clearTimeout(window.__gf);window.__gf=setTimeout(fitGreeting,120)});
+window.addEventListener("orientationchange",()=>setTimeout(fitGreeting,250));
 
 /* keep the week-review card in step with every render */
 if(typeof render==="function"){
@@ -3287,4 +3330,5 @@ if(typeof render==="function"){
  render=function(){const out=renderWithReview.apply(this,arguments);try{renderWeeklyReview()}catch(e){}return out};
 }
 blocks=load();history=loadHistory();ensureSeasons();autoResetStale();if(pruneDated())save();runMigrations();render();captureBackup("auto");renderWeeklyReview();autoRepairOnce();pullState();setTimeout(maybeEvening,2500);
-</script></body></html>
+</script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
+<script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6f49e761f632fc1',t:'MTc5ODE2Nzg3Mg=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6f49e761f632fc1',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script></body></html>
