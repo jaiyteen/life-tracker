@@ -448,7 +448,7 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
 </script></head>
 <body data-sec="schedule"><canvas id="confettiCanvas"></canvas><div class="wrap">
 <header class="top">
- <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Life Tracker <span id="bv" class="sub" title="App version">v24</span></div>
+ <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Life Tracker <span id="bv" class="sub" title="App version">v25</span></div>
  <div class="top-actions">
   <span id="net" role="status" style="display:none">Offline</span>
   
@@ -529,7 +529,8 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
    <h3>Notifications</h3>
    <p class="sub">Alarms are sent by the server every five minutes, so they arrive with the app closed. This device has to be subscribed to receive them.</p>
    <div class="set-row"><div><b>Subscribe this device</b><div class="sub">Allow alerts in this browser</div></div><button type="button" id="bnot">Notifications</button></div>
-   <div class="set-row"><div><b>Test alarm</b><div class="sub">Sends one right now — no schedule involved</div></div><button type="button" id="btest" style="display:none">Test notification</button></div>
+   <div class="set-row"><div><b>Test alarm</b><div class="sub">Sends one right now through the server — needs a connection</div></div><button type="button" id="btest" style="display:none">Test notification</button></div>
+   <div class="set-row"><div><b>Test offline alarm</b><div class="sub">Raised by the app itself, no connection at all — works while the app is open</div></div><button type="button" id="blocalTest">Test offline</button></div>
   </div>
 
   <div class="set-group">
@@ -2576,9 +2577,29 @@ function openFromLink(){
 if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js").catch(()=>{})}
 if(hasPush()&&Notification.permission=="granted"){$("bnot").textContent="🔔 On";$("btest").style.display=""}
 window.addEventListener("storage",e=>{if(e.key==KEY){blocks=load();render()}if(e.key==HIST_KEY){history=loadHistory();renderCalendar()}});
-window.APP_BUILD="v24";
+window.APP_BUILD="v25";
 
 // ---- in-app reminder: works with no connection at all ----
+/* Raises a real system notification with no network involved.
+   Works whenever the app is open (or recently backgrounded); needs permission. */
+async function localAlarm(title,body,id){
+ let shown=false;
+ try{
+  if("serviceWorker" in navigator&&window.Notification&&Notification.permission==="granted"){
+   const reg=await navigator.serviceWorker.ready;
+   await reg.showNotification(title,{
+    body:body||"",
+    tag:"wat-local-"+(id||"test"),
+    icon:"/icon-192.png",badge:"/icon-192.png",
+    vibrate:[120,80,120],
+    data:{id:id||null,url:id?("/?b="+encodeURIComponent(id)):"/"}
+   });
+   shown=true;
+  }
+ }catch(e){}
+ try{if(navigator.vibrate)navigator.vibrate([120,80,120])}catch(e){}
+ return shown;
+}
 function checkLocalReminder(){
  if(document.hidden)return;
  const now=nowMinutesWAT(),d=todayIdx();
@@ -2588,7 +2609,7 @@ function checkLocalReminder(){
  try{if(localStorage.getItem(k))return;localStorage.setItem(k,"1")}catch(e){}
  const [hd]=splitT2(b.title);
  toast("⏰ Starting now: "+hd+" — "+(b.end-now)+" min",6000);
- try{if(navigator.vibrate)navigator.vibrate([120,80,120])}catch(e){}
+ localAlarm("⏰ Starting now: "+hd,Math.max(1,b.end-now)+" min · "+(CATS[b.cat]||CATS.buffer)[0],b.id);
 }
 setInterval(checkLocalReminder,30000);
 setInterval(()=>{try{autoResetStale()}catch(e){}},60000);
@@ -2848,6 +2869,13 @@ if($("btheme"))$("btheme").onclick=()=>{
 };
 setTheme(document.documentElement.getAttribute("data-theme")||"dark");
 if($("bTodayChange"))$("bTodayChange").onclick=()=>openDayChange(todayKeyWAT());
+if($("blocalTest"))$("blocalTest").onclick=async()=>{
+ const ok=await localAlarm("⏰ Offline alarm test","If this is in your notification shade, the app can alarm you with no internet at all.",null);
+ if(ok)toast("Offline alarm sent — check your notification shade",4500);
+ else toast(Notification&&Notification.permission==="granted"
+   ?"Could not raise it — the page may not be served by the app shell yet"
+   :"Allow notifications first (Subscribe this device)",6000);
+};
 if($("bbak"))$("bbak").onclick=openBackups;
 if($("backupClose"))$("backupClose").onclick=()=>$("backupDialog").close();
 if($("backupNow"))$("backupNow").onclick=()=>{captureBackup("manual")&&toast("Backed up");renderBackups()};
