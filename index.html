@@ -3,7 +3,9 @@
 <title>Weekly Schedule (WAT)</title>
 <meta name="claude:search" content="Interactive weekly planner in West Africa Time with 30-minute slots, daily core floors, week summary, calendar history, streaks, confetti, and CSV export.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#f5f6f1" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#171c18" media="(prefers-color-scheme: dark)"><link rel="apple-touch-icon" href="/icon-192.png">
+<link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#f5f6f1" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#171c18" media="(prefers-color-scheme: dark)"><link rel="icon" href="/icon-192.png" sizes="192x192" type="image/png">
+<link rel="shortcut icon" href="/favicon-32.png" type="image/png">
+<link rel="apple-touch-icon" href="/icon-180-apple.png">
 <meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><meta name="apple-mobile-web-app-title" content="Schedule">
 <style>
 /* Space Grotesk, embedded so it works offline */
@@ -448,7 +450,7 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
 </script></head>
 <body data-sec="schedule"><canvas id="confettiCanvas"></canvas><div class="wrap">
 <header class="top">
- <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Life Tracker <span id="bv" class="sub" title="App version">v25</span></div>
+ <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Life Tracker <span id="bv" class="sub" title="App version">v26</span></div>
  <div class="top-actions">
   <span id="net" role="status" style="display:none">Offline</span>
   
@@ -2577,7 +2579,7 @@ function openFromLink(){
 if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js").catch(()=>{})}
 if(hasPush()&&Notification.permission=="granted"){$("bnot").textContent="🔔 On";$("btest").style.display=""}
 window.addEventListener("storage",e=>{if(e.key==KEY){blocks=load();render()}if(e.key==HIST_KEY){history=loadHistory();renderCalendar()}});
-window.APP_BUILD="v25";
+window.APP_BUILD="v26";
 
 // ---- in-app reminder: works with no connection at all ----
 /* Raises a real system notification with no network involved.
