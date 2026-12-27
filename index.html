@@ -522,6 +522,40 @@ body:not([data-sec="read"]) .sec-read{display:none}
 .rd-fab .rd-ring{fill:none;stroke:var(--ac);stroke-width:3;stroke-linecap:round;transition:stroke-dashoffset .4s ease}
 .rd-fab span{position:relative;z-index:1;line-height:1}
 .rd-fab span svg{position:static;width:22px;height:22px;transform:none}
+
+/* ================= v29: floating message button + free blocks + activities ================= */
+body:not([data-sec="act"]) .sec-act{display:none}
+body[data-sec="act"] :is(.sec-sched,.sec-core,.sec-wk,.sec-cal,.sec-set,.sec-read){display:none}
+.act-head{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.act-head h2{margin:0;font-size:clamp(18px,2.6vw,26px);letter-spacing:-.02em}
+.act-now{margin:0 0 14px;font-size:13.5px;color:var(--mu);line-height:1.5}
+.act-now b{color:var(--tx)}
+.act-now .open{color:var(--ac);font-weight:700}
+.act-form{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:14px}
+.act-form input{flex:1 1 100%;min-width:0}
+.act-form select{flex:1 1 90px;min-width:0}
+.act-card{border:1px solid var(--ln);background:var(--sf);border-radius:16px;padding:4px 14px}
+.act-group+.act-group{border-top:1px solid var(--ln);margin-top:2px}
+.act-group h3{margin:12px 0 4px;font-size:11.5px;letter-spacing:.04em;text-transform:uppercase;color:var(--mu);font-weight:700}
+.act-row{display:flex;align-items:center;gap:10px;padding:9px 0;border-top:1px solid var(--ln)}
+.act-group h3+.act-row{border-top:0}
+.act-row.done .act-txt b{text-decoration:line-through;color:var(--mu)}
+.act-tick{flex:none;width:30px;height:30px;border-radius:50%;border:1px solid var(--ln2);background:transparent;color:var(--mu);font-size:14px;line-height:1;padding:0;display:grid;place-items:center}
+.act-row.done .act-tick{background:var(--ac);border-color:var(--ac);color:var(--on-ac)}
+.act-txt{flex:1 1 auto;min-width:0}
+.act-txt b{display:block;font-size:14.5px;font-weight:600;letter-spacing:-.01em;overflow-wrap:anywhere}
+.act-txt small{display:block;color:var(--mu);font-size:11.5px;margin-top:1px}
+.act-txt small.fit{color:var(--ac);font-weight:700}
+.act-del{flex:none;width:30px;height:30px;border-radius:50%;border:1px solid transparent;background:transparent;color:var(--mu);font-size:18px;line-height:1;padding:0}
+.act-del:hover{background:var(--tint);color:var(--tx)}
+.act-tools{display:flex;gap:8px;margin-top:12px}
+.rd-back{display:inline-flex;align-items:center;gap:6px;margin-bottom:10px;background:transparent;border:1px solid var(--ln2);color:var(--mu);border-radius:999px;padding:7px 14px;font-size:13px;font-weight:600}
+.rd-back:hover{background:var(--tint);color:var(--tx)}
+.rd-dot{position:absolute;top:0;right:0;width:13px;height:13px;border-radius:50%;background:#ff3b30;border:2px solid var(--sf);box-shadow:0 0 0 1px rgba(0,0,0,.08);animation:rdDotPulse 2.4s ease-in-out infinite;pointer-events:none}
+.rd-dot[hidden]{display:none}
+.rd-fab.free{border-color:#ff3b30}
+@keyframes rdDotPulse{0%,100%{transform:scale(1);opacity:1}50%{transform:scale(1.2);opacity:.85}}
+
 .rd-fab.done{color:var(--on-ac);background:var(--ac);border-color:var(--ac)}
 .rd-fab.done .rd-ring{stroke:var(--on-ac)}
 @media(max-width:640px){.rd-big{font-size:30px}.rd-row{padding:9px 0}.rd-fab{width:52px;height:52px;font-size:20px}}
@@ -530,9 +564,9 @@ body:not([data-sec="read"]) .sec-read{display:none}
 try{document.documentElement.setAttribute("data-theme",localStorage.getItem("wat-theme-v1")||"dark")}
 catch(e){document.documentElement.setAttribute("data-theme","dark")}
 </script></head>
-<body data-sec="schedule"><canvas id="confettiCanvas"></canvas><button type="button" id="rdFab" class="rd-fab" aria-label="Open the reading challenge" hidden><svg viewBox="0 0 56 56" aria-hidden="true"><circle class="rd-ring-bg" cx="28" cy="28" r="25"/><circle class="rd-ring" id="rdRing" cx="28" cy="28" r="25" stroke-dasharray="157" stroke-dashoffset="157"/></svg><span id="rdFabGlyph" aria-hidden="true">▭</span></button><div class="wrap">
+<body data-sec="schedule"><canvas id="confettiCanvas"></canvas><button type="button" id="rdFab" class="rd-fab" aria-label="Open the reading challenge" hidden><svg viewBox="0 0 56 56" aria-hidden="true"><circle class="rd-ring-bg" cx="28" cy="28" r="25"/><circle class="rd-ring" id="rdRing" cx="28" cy="28" r="25" stroke-dasharray="157" stroke-dashoffset="157"/></svg><span id="rdFabGlyph" aria-hidden="true">▭</span><i class="rd-dot" id="rdDot" hidden aria-hidden="true"></i></button><div class="wrap">
 <header class="top">
- <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Life Tracker <span id="bv" class="sub" title="App version">v28b</span></div>
+ <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Life Tracker <span id="bv" class="sub" title="App version">v29</span></div>
  <div class="top-actions">
   <span id="net" role="status" style="display:none">Offline</span>
   
@@ -545,7 +579,7 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
  <button type="button" data-sec="core" aria-controls="core" aria-pressed="false">Core areas</button>
  <button type="button" data-sec="week" aria-controls="week" aria-pressed="false">Week summary</button>
  <button type="button" data-sec="cal" aria-controls="calendar" aria-pressed="false">History</button>
- <button type="button" data-sec="read" aria-controls="reading" aria-pressed="false">Reading</button>
+ <button type="button" data-sec="act" aria-controls="activities" aria-pressed="false">Activities</button>
  <button type="button" data-sec="set" aria-controls="settings" aria-pressed="false">Settings</button>
 </nav>
 
@@ -641,7 +675,8 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
 
   <div class="set-group">
    <h3>Appearance</h3>
-   <div class="set-row"><div><b>Reading button</b><div class="sub">Floats on the Schedule page — drag it anywhere</div></div><button type="button" id="bfab">Hide button</button></div>
+   <div class="set-row"><div><b>Message button</b><div class="sub">Floats on every page and opens Reading — drag it anywhere</div></div><button type="button" id="bfab">Hide button</button></div>
+   <div class="set-row"><div><b>Reading challenge</b><div class="sub">The 2027 plan — open it without the floating button</div></div><button type="button" id="bopenrd">Open Reading</button></div>
  <div class="set-row"><div><b>Theme</b><div class="sub">Follows your clock — light 6:30 AM–7:00 PM</div></div><button type="button" id="btheme">Light theme</button></div>
   </div>
 
@@ -659,11 +694,25 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
   <div id="calb"></div>
  </section>
  <section id="reading" class="panel section-panel sec-read" aria-labelledby="read-title">
+  <button type="button" id="rdBack" class="rd-back">‹ Back to Schedule</button>
   <div class="rd-top"><h2 id="read-title">Reading challenge 2027</h2><button type="button" id="rdToday">Go to today</button></div>
   <div id="rdDash" class="rd-dash" aria-live="polite"></div>
   <div id="rdTabs" class="rd-tabs" role="tablist" aria-label="Month"></div>
   <div id="rdView"></div>
   <div class="rd-tools"><button type="button" id="rdCopy">Copy progress</button><button type="button" id="rdReset">Reset ticks</button></div>
+ </section>
+ <section id="activities" class="panel section-panel sec-act" aria-labelledby="act-title">
+  <div class="act-head"><h2 id="act-title">Activities</h2><span class="sub" id="actCount"></span></div>
+  <p class="act-now" id="actNow" aria-live="polite"></p>
+  <div class="act-form">
+   <input type="text" id="actTitle" placeholder="What could you get done in a free block?" maxlength="90" aria-label="Activity">
+   <select id="actMins" aria-label="How long it takes">
+    <option value="5">5 min</option><option value="10">10 min</option><option value="15" selected>15 min</option><option value="20">20 min</option><option value="30">30 min</option><option value="45">45 min</option><option value="60">60 min</option>
+   </select>
+   <button type="button" id="actAdd" class="pri">Add</button>
+  </div>
+  <div class="act-card" id="actList"></div>
+  <div class="act-tools"><button type="button" id="actClear">Clear finished</button></div>
  </section>
 </main>
 </div>
@@ -1529,6 +1578,7 @@ function layout(list){
 const H=36;const VIEW_ONLY=false;const ZONES=[{day:1,start:480,end:960,label:"At school"},{day:2,start:600,end:1020,label:"At school"},{day:3,start:480,end:1020,label:"School & CBS"},{day:5,start:600,end:1020,label:"At school"}];
 
 function setSection(value){
+ if(value==="read"&&section&&section!=="read")rdPrev=section;
  section=value;
  document.body.dataset.sec=value;
  document.querySelectorAll(".sec-tabs button").forEach(btn=>{
@@ -1537,6 +1587,7 @@ function setSection(value){
   btn.setAttribute("aria-pressed",String(selected));
  });
  render();
+ if(value==="read"&&typeof rdBackLabel==="function"){try{rdBackLabel()}catch(e){}}
 }
 
 function setScheduleDay(day){
@@ -1682,6 +1733,7 @@ function render(){
  renderPulseBanner();
  renderGreeting();renderQuote();
  try{if(typeof rdRender==="function")rdRender()}catch(e){}
+ try{if(typeof actRender==="function")actRender()}catch(e){}
  renderFixBar();
 
  renderScheduleHeader(td);
@@ -2691,7 +2743,7 @@ function openFromLink(){
 if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js").catch(()=>{})}
 if(hasPush()&&Notification.permission=="granted"){$("bnot").textContent="🔔 On";$("btest").style.display=""}
 window.addEventListener("storage",e=>{if(e.key==KEY){blocks=load();render()}if(e.key==HIST_KEY){history=loadHistory();renderCalendar()}});
-window.APP_BUILD="v28b";
+window.APP_BUILD="v29";
 
 // ---- in-app reminder: works with no connection at all ----
 /* Raises a real system notification with no network involved.
@@ -3297,12 +3349,12 @@ function rdRender(){
 }
 function rdPick(n){RD.sel=Math.max(1,Math.min(180,n));RD.tab=rdDate(RD.sel).getUTCMonth();RD.all=false;rdRender()}
 /* floats only over the Schedule page */
-var RD_ICON='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.2A2.2 2.2 0 0 1 6.2 3H19v15.5H6.2A2.2 2.2 0 0 0 4 20.7z"/><path d="M8.2 7.2h6.6M8.2 10.9h4.4"/></svg>';
+var RD_ICON='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20.5 11.6c0 4.1-3.8 7.4-8.5 7.4-1 0-2-.15-2.9-.42L4 20.5l1.3-3.6C4.1 15.4 3.5 13.6 3.5 11.6 3.5 7.5 7.3 4.2 12 4.2s8.5 3.3 8.5 7.4z"/><path d="M8.6 10.4h6.8M8.6 13.4h4.4"/></svg>';
 function rdFabEl(){return $("rdFab")}
 function rdFabShown(){try{return localStorage.getItem(RD_FABSHOW)!=="0"}catch(e){return true}}
 function rdFabUpdate(stats){
  const el=rdFabEl();if(!el)return;
- const show=rdFabShown()&&section==="schedule";
+ const show=rdFabShown()&&section!=="read";
  el.hidden=!show;
  if(!show)return;
  rdFabPlace();
@@ -3313,7 +3365,9 @@ function rdFabUpdate(stats){
  const done=!!RD.ticks[x.today];
  el.classList.toggle("done",done);
  const g=$("rdFabGlyph");if(g)g.innerHTML=done?"\u2713":RD_ICON;
- el.setAttribute("aria-label","Reading challenge \u2014 "+x.pct+"% read, "+x.read+" of "+RD_TOTAL+" pages. Tap to open.");
+ const _free=(typeof freeNow==="function")?freeNow():null;
+ el.setAttribute("aria-label","Reading challenge \u2014 "+x.pct+"% read, "+x.read+" of "+RD_TOTAL+" pages."+(_free?" Free block open now, "+_free.left+" minutes left.":"")+" Tap to open.");
+ try{if(typeof rdDotUpdate==="function")rdDotUpdate(_free)}catch(e){}
 }
 function rdFabPlace(){
  const el=rdFabEl();if(!el||el.hidden)return;
@@ -3352,6 +3406,7 @@ function rdFabDragEnd(){
  if(RDFAB.moved){
   try{localStorage.setItem(RD_FABPOS,JSON.stringify({x:parseInt(el.style.left,10)||0,y:parseInt(el.style.top,10)||0}))}catch(e){}
  }else{
+  if(section!=="read")rdPrev=section||"schedule";
   setSection("read");
  }
 }
@@ -3602,7 +3657,7 @@ function renderQuote(){
 }
 
 /* ================= v27: keep it current ================= */
-function v27Tick(){try{autoMode();renderGreeting();renderQuote()}catch(e){}}
+function v27Tick(){try{autoMode();renderGreeting();renderQuote()}catch(e){}try{if(typeof freeTick==="function")freeTick()}catch(e){}}
 /* wake up on the exact minute something actually changes: block edges, theme
    switches, greeting slot changes. No polling lag, still no network. */
 function nextChangeMs(){
@@ -3633,4 +3688,139 @@ if(typeof render==="function"){
  render=function(){const out=renderWithReview.apply(this,arguments);try{renderWeeklyReview()}catch(e){}return out};
 }
 blocks=load();history=loadHistory();ensureSeasons();autoResetStale();if(pruneDated())save();runMigrations();render();captureBackup("auto");renderWeeklyReview();autoRepairOnce();pullState();setTimeout(maybeEvening,2500);try{scheduleV27()}catch(e){}
+</script>
+<script>
+/* ===================== v29: message button, free blocks, activities ===================== */
+if(typeof rdPrev!=="string"||!rdPrev)rdPrev="schedule";
+var SECNAME={schedule:"Schedule",core:"Core areas",week:"Week summary",cal:"History",act:"Activities",set:"Settings",read:"Reading"};
+var FB_MIN=15;
+
+function fbIntervals(d){
+ const iv=blocks.filter(b=>b&&b.day===d&&isFinite(b.start)&&isFinite(b.end)).map(b=>[b.start,b.end]).sort((a,b)=>a[0]-b[0]);
+ const m=[];
+ iv.forEach(pair=>{const l=m[m.length-1];if(l&&pair[0]<=l[1])l[1]=Math.max(l[1],pair[1]);else m.push([pair[0],pair[1]])});
+ return m;
+}
+function freeBlocksOf(d){
+ const m=fbIntervals(d),out=[];
+ for(let i=0;i<m.length-1;i++){const s=m[i][1],e=m[i+1][0];if(e-s>=FB_MIN)out.push({start:s,end:e,mins:e-s})}
+ return out;
+}
+function freeNow(){
+ let d,now;
+ try{d=todayIdx();now=nowMinutesWAT()}catch(e){return null}
+ const g=freeBlocksOf(d).filter(x=>now>=x.start&&now<x.end)[0];
+ return g?{day:d,start:g.start,end:g.end,left:g.end-now,total:g.mins}:null;
+}
+function nextFree(){
+ let d,now;
+ try{d=todayIdx();now=nowMinutesWAT()}catch(e){return null}
+ const t=freeBlocksOf(d).filter(x=>x.start>now)[0];
+ if(t)return {day:d,start:t.start,end:t.end,mins:t.mins,days:0};
+ for(let i=1;i<=7;i++){
+  const dd=(d+i)%7,g=freeBlocksOf(dd)[0];
+  if(g)return {day:dd,start:g.start,end:g.end,mins:g.mins,days:i};
+ }
+ return null;
+}
+function freeWhen(n){
+ if(!n)return "";
+ if(n.days===0)return "today";
+ if(n.days===1)return "tomorrow";
+ return "on "+FULLD[n.day];
+}
+function rdDotUpdate(free){
+ const el=document.getElementById("rdDot");if(!el)return;
+ const f=(free===undefined)?freeNow():free;
+ el.hidden=!f;
+ const fab=document.getElementById("rdFab");
+ if(fab)fab.classList.toggle("free",!!f);
+}
+function freeTick(){
+ try{rdDotUpdate()}catch(e){}
+ try{if(typeof actNowLine==="function")actNowLine()}catch(e){}
+}
+function rdBackLabel(){
+ const b=document.getElementById("rdBack");if(!b)return;
+ b.textContent="\u2039 Back to "+((SECNAME&&SECNAME[rdPrev])||"Schedule");
+}
+
+/* ------------------------------- activities ------------------------------- */
+var ACT_KEY="wat-activities-v1",ACTS=[];
+function actLoad(){
+ try{
+  const raw=localStorage.getItem(ACT_KEY),arr=JSON.parse(raw||"[]");
+  ACTS=Array.isArray(arr)?arr.filter(x=>x&&typeof x.title==="string"&&x.title.trim()).map(x=>({
+   id:String(x.id||uid()),title:String(x.title).slice(0,120),
+   mins:(isFinite(x.mins)&&x.mins>0)?Math.round(x.mins):15,
+   done:!!x.done,at:+x.at||Date.now()
+  })):[];
+ }catch(e){ACTS=[]}
+}
+function actSave(){try{localStorage.setItem(ACT_KEY,JSON.stringify(ACTS))}catch(e){}}
+function actAdd(title,mins){
+ title=String(title||"").trim().slice(0,120);
+ if(!title){toast("Give the activity a name first",2200);return false}
+ ACTS.push({id:uid(),title:title,mins:(isFinite(mins)&&mins>0)?+mins:15,done:false,at:Date.now()});
+ actSave();actRender();return true;
+}
+function actNowLine(){
+ const el=document.getElementById("actNow");if(!el)return;
+ const f=freeNow();
+ if(f){
+  el.innerHTML='<span class="open">Free block open now \u2014 '+f.left+' min left</span> ('+fmt(f.start)+"\u2013"+fmt(f.end)+"). Pick something you can finish, or open Reading.";
+  return;
+ }
+ const nx=nextFree();
+ if(nx){
+  el.innerHTML="No free block right now. Next one: <b>"+fmt(nx.start)+"\u2013"+fmt(nx.end)+"</b> "+freeWhen(nx)+" \u00b7 "+(nx.end-nx.start)+" min.";
+  return;
+ }
+ el.innerHTML="No free blocks in your schedule this week.";
+}
+function actRender(){
+ actNowLine();
+ const box=document.getElementById("actList");if(!box)return;
+ const f=freeNow();
+ const pend=ACTS.filter(a=>!a.done).sort((a,b)=>(a.mins||0)-(b.mins||0)||String(a.title).localeCompare(String(b.title)));
+ const done=ACTS.filter(a=>a.done).sort((a,b)=>(+b.at||0)-(+a.at||0)).slice(0,30);
+ function row(a,isDone){
+   const fits=!!(f&&!isDone&&a.mins<=f.left);
+   let sub=a.mins+" min";
+   if(fits)sub+=" \u00b7 fits now";
+   else if(f&&!isDone&&a.mins>f.left)sub+=" \u00b7 too long for now";
+   return '<div class="act-row'+(isDone?' done':'')+'">'
+    +'<button type="button" class="act-tick" data-act-done="'+a.id+'" aria-pressed="'+isDone+'" aria-label="'+(isDone?"Move back to pending":"Mark done")+'">'+(isDone?"\u2713":"\u25cb")+'</button>'
+    +'<div class="act-txt"><b>'+esc(a.title)+'</b><small'+(fits?' class="fit"':'')+'>'+sub+'</small></div>'
+    +'<button type="button" class="act-del" data-act-del="'+a.id+'" aria-label="Delete activity">\u00d7</button>'
+    +'</div>';
+ }
+ let html='<div class="act-group"><h3>Pending \u00b7 '+(pend.length||"none")+'</h3>';
+ html+=pend.length?pend.map(a=>row(a,false)).join(""):'<p class="sub" style="padding:6px 0 10px">Nothing on the list yet. Add something you could pick up when a free block opens.</p>';
+ html+='</div>';
+ if(done.length)html+='<div class="act-group"><h3>Finished \u00b7 '+done.length+'</h3>'+done.map(a=>row(a,true)).join("")+'</div>';
+ box.innerHTML=html;
+ const c=document.getElementById("actCount");
+ if(c)c.textContent=pend.length?(pend.length+" pending"):"nothing pending";
+}
+(function actWire(){
+ const add=document.getElementById("actAdd"),inp=document.getElementById("actTitle"),sel=document.getElementById("actMins");
+ if(add)add.onclick=()=>{const ok=actAdd(inp?inp.value:"",sel?+sel.value:15);if(ok){if(inp){inp.value="";inp.focus()}toast("Added to your activities",1800)}};
+ if(inp)inp.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();if(add)add.click()}});
+ const list=document.getElementById("actList");
+ if(list)list.addEventListener("click",e=>{
+  const t=e.target.closest("[data-act-done],[data-act-del]");if(!t)return;
+  const d=t.getAttribute("data-act-done"),x=t.getAttribute("data-act-del");
+  if(d){const a=ACTS.filter(v=>v.id===d)[0];if(a){a.done=!a.done;a.at=Date.now();actSave();actRender();toast(a.done?"Done \u2014 that time is used":"Back on the pending list",1900)}}
+  else if(x){ACTS=ACTS.filter(v=>v.id!==x);actSave();actRender();toast("Removed",1600)}
+ });
+ const cl=document.getElementById("actClear");
+ if(cl)cl.onclick=()=>{const n=ACTS.filter(a=>a.done).length;if(!n){toast("Nothing finished yet",2000);return}ACTS=ACTS.filter(a=>!a.done);actSave();actRender();toast("Cleared "+n+" finished activit"+(n===1?"y":"ies"),2000)};
+ const bk=document.getElementById("rdBack");
+ if(bk)bk.onclick=()=>setSection(rdPrev||"schedule");
+ const op=document.getElementById("bopenrd");
+ if(op)op.onclick=()=>setSection("read");
+})();
+
+actLoad();actRender();rdDotUpdate();rdBackLabel();
 </script></body></html>
