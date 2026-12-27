@@ -460,14 +460,79 @@ dialog{padding:20px;border-radius:16px;box-shadow:0 20px 48px #0002}
 #quoteNext{margin-top:6px!important;font-size:11.5px;color:var(--ac);font-style:normal;font-weight:600;letter-spacing:.2px}
 :root[data-theme="dark"] .mode-ico{background:#1a2740;border-color:#25334e}
 @media(max-width:640px){.week-heading .greet{flex:1 1 100%;order:1}.week-heading .week-actions{flex:1 1 100%;order:3;margin-left:0;justify-content:flex-end}.week-heading{margin-bottom:14px}.greet-quote{max-width:100%;margin-top:8px;padding-left:10px}#quoteText{font-size:13px;line-height:1.45}#quoteSrc{font-size:11px}.mode-ico{width:28px;height:28px;font-size:14px}}
+/* ================= v28: Reading challenge 2027 ================= */
+.sec-tabs{overflow-x:auto;scrollbar-width:none;-ms-overflow-style:none}
+.sec-tabs::-webkit-scrollbar{display:none}
+.sec-tabs button{flex:none}
+body[data-sec="read"] :is(.sec-sched,.sec-core,.sec-wk,.sec-cal,.sec-set){display:none}
+body:not([data-sec="read"]) .sec-read{display:none}
+.rd-top{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;flex-wrap:wrap}
+.rd-top h2{margin:0;font-size:clamp(18px,2.6vw,26px);letter-spacing:-.02em}
+.rd-dash{background:var(--sf);border:1px solid var(--ln2);border-radius:16px;padding:14px 16px;margin-bottom:12px}
+.rd-big{font-size:34px;font-weight:720;letter-spacing:-.04em;line-height:1;color:var(--ac)}
+.rd-bar{height:9px;border-radius:999px;background:var(--ln);overflow:hidden;margin:10px 0}
+.rd-bar i{display:block;height:100%;border-radius:999px;background:var(--ac)}
+.rd-meta{font-size:13px}
+.rd-meta span{color:var(--mu)}
+.rd-tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin-bottom:12px;padding-bottom:2px}
+.rd-tabs::-webkit-scrollbar{display:none}
+.rd-tabs button{flex:none;font-size:12.5px;padding:7px 12px;border-radius:999px;border:1px solid var(--ln2);background:var(--sf);color:var(--mu);font-weight:600}
+.rd-tabs button[aria-selected="true"]{background:var(--ac);border-color:var(--ac);color:var(--on-ac)}
+.rd-week{display:flex;gap:4px;margin-bottom:10px}
+.rd-week::-webkit-scrollbar{display:none}
+.rd-week button{flex:1 1 0;min-width:0;padding:7px 1px;border-radius:11px;border:1px solid var(--ln2);background:var(--sf);color:var(--mu);font-size:10.5px;line-height:1.3;text-align:center;overflow:hidden}
+.rd-week button b{display:block;font-size:14px;color:var(--tx);margin-top:1px}
+.rd-week button.on{background:var(--ac);border-color:var(--ac);color:var(--on-ac)}
+.rd-week button.on b{color:var(--on-ac)}
+.rd-week button:disabled{opacity:.35}
+.rd-nav{display:flex;gap:8px;justify-content:space-between;margin-bottom:10px}
+.rd-nav button{font-size:12.5px}
+.rd-card{background:var(--sf);border:1px solid var(--ln2);border-radius:16px;padding:12px 14px}
+.rd-card h3{margin:0 0 10px;font-size:15px}
+.rd-row{display:flex;gap:10px;align-items:flex-start;padding:10px 0;border-top:1px solid var(--ln)}
+.rd-row:first-of-type{border-top:0}
+.rd-time{flex:none;width:58px;font-size:11.5px;color:var(--mu);line-height:1.4}
+.rd-time b{display:block;font-size:15px;color:var(--tx)}
+.rd-items{flex:1 1 auto;min-width:0}
+.rd-item{padding:3px 0}
+.rd-item b{display:block;font-size:13.5px;font-weight:600}
+.rd-item small{color:var(--mu);font-size:11.5px}
+.rd-tag{font-size:10.5px;font-weight:700;letter-spacing:.3px;color:var(--ac);margin-left:6px}
+.rd-day{font-size:11.5px;color:var(--mu);margin-top:4px}
+.rd-done{flex:none;align-self:center;min-height:38px;min-width:64px;border-radius:12px;font-size:12.5px;font-weight:600}
+.rd-done[aria-pressed="true"]{background:var(--ac);border-color:var(--ac);color:var(--on-ac)}
+.rd-tools{display:flex;gap:8px;margin-top:14px;flex-wrap:wrap}
+.rd-tools button{font-size:12.5px}
+.rd-bookcat{margin-top:14px}
+.rd-bookcat h3{margin:0 0 8px;font-size:14px;color:var(--mu);text-transform:uppercase;letter-spacing:.6px}
+.rd-book{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--ln);font-size:13px}
+.rd-book:first-of-type{border-top:0}
+.rd-book small{color:var(--mu);font-size:11.5px;display:block}
+.rd-st{font-size:11px;font-weight:700;color:var(--mu);flex:none}
+.rd-st.on{color:var(--ac)}
+.rd-st.reading{color:var(--rdv,#c98a00)}
+/* floating reading button */
+.rd-fab{position:fixed;z-index:60;width:56px;height:56px;border-radius:50%;padding:0;border:1px solid var(--ln2);
+ background:var(--sf);color:var(--ac);box-shadow:0 6px 20px rgba(0,0,0,.28);display:grid;place-items:center;
+ touch-action:none;cursor:grab;font-size:22px;-webkit-tap-highlight-color:transparent}
+.rd-fab[hidden]{display:none}
+.rd-fab:active{cursor:grabbing}
+.rd-fab svg{position:absolute;inset:0;width:100%;height:100%;transform:rotate(-90deg);pointer-events:none}
+.rd-fab .rd-ring-bg{fill:none;stroke:var(--ln);stroke-width:3}
+.rd-fab .rd-ring{fill:none;stroke:var(--ac);stroke-width:3;stroke-linecap:round;transition:stroke-dashoffset .4s ease}
+.rd-fab span{position:relative;z-index:1;line-height:1}
+.rd-fab span svg{position:static;width:22px;height:22px;transform:none}
+.rd-fab.done{color:var(--on-ac);background:var(--ac);border-color:var(--ac)}
+.rd-fab.done .rd-ring{stroke:var(--on-ac)}
+@media(max-width:640px){.rd-big{font-size:30px}.rd-row{padding:9px 0}.rd-fab{width:52px;height:52px;font-size:20px}}
 </style>
 <script>/* apply the saved theme before the first paint so there is no flash */
 try{document.documentElement.setAttribute("data-theme",localStorage.getItem("wat-theme-v1")||"dark")}
 catch(e){document.documentElement.setAttribute("data-theme","dark")}
 </script></head>
-<body data-sec="schedule"><canvas id="confettiCanvas"></canvas><div class="wrap">
+<body data-sec="schedule"><canvas id="confettiCanvas"></canvas><button type="button" id="rdFab" class="rd-fab" aria-label="Open the reading challenge" hidden><svg viewBox="0 0 56 56" aria-hidden="true"><circle class="rd-ring-bg" cx="28" cy="28" r="25"/><circle class="rd-ring" id="rdRing" cx="28" cy="28" r="25" stroke-dasharray="157" stroke-dashoffset="157"/></svg><span id="rdFabGlyph" aria-hidden="true">▭</span></button><div class="wrap">
 <header class="top">
- <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Life Tracker <span id="bv" class="sub" title="App version">v27d</span></div>
+ <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Life Tracker <span id="bv" class="sub" title="App version">v28a</span></div>
  <div class="top-actions">
   <span id="net" role="status" style="display:none">Offline</span>
   
@@ -480,6 +545,7 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
  <button type="button" data-sec="core" aria-controls="core" aria-pressed="false">Core areas</button>
  <button type="button" data-sec="week" aria-controls="week" aria-pressed="false">Week summary</button>
  <button type="button" data-sec="cal" aria-controls="calendar" aria-pressed="false">History</button>
+ <button type="button" data-sec="read" aria-controls="reading" aria-pressed="false">Reading</button>
  <button type="button" data-sec="set" aria-controls="settings" aria-pressed="false">Settings</button>
 </nav>
 
@@ -575,7 +641,8 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
 
   <div class="set-group">
    <h3>Appearance</h3>
-   <div class="set-row"><div><b>Theme</b><div class="sub">Follows your clock — light 6:30 AM–7:00 PM</div></div><button type="button" id="btheme">Light theme</button></div>
+   <div class="set-row"><div><b>Reading button</b><div class="sub">Floats on the Schedule page — drag it anywhere</div></div><button type="button" id="bfab">Hide button</button></div>
+ <div class="set-row"><div><b>Theme</b><div class="sub">Follows your clock — light 6:30 AM–7:00 PM</div></div><button type="button" id="btheme">Light theme</button></div>
   </div>
 
   <div class="set-group">
@@ -590,6 +657,13 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
    <button type="button" id="bcsvAll">Download history CSV</button>
   </div>
   <div id="calb"></div>
+ </section>
+ <section id="reading" class="panel section-panel sec-read" aria-labelledby="read-title">
+  <div class="rd-top"><h2 id="read-title">Reading challenge 2027</h2><button type="button" id="rdToday">Go to today</button></div>
+  <div id="rdDash" class="rd-dash" aria-live="polite"></div>
+  <div id="rdTabs" class="rd-tabs" role="tablist" aria-label="Month"></div>
+  <div id="rdView"></div>
+  <div class="rd-tools"><button type="button" id="rdCopy">Copy progress</button><button type="button" id="rdReset">Reset ticks</button></div>
  </section>
 </main>
 </div>
@@ -1592,6 +1666,7 @@ function render(){
  $("qtarget").textContent=FULLD[qDay()];
  renderPulseBanner();
  renderGreeting();renderQuote();
+ try{if(typeof rdRender==="function")rdRender()}catch(e){}
  renderFixBar();
 
  renderScheduleHeader(td);
@@ -2601,7 +2676,7 @@ function openFromLink(){
 if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js").catch(()=>{})}
 if(hasPush()&&Notification.permission=="granted"){$("bnot").textContent="🔔 On";$("btest").style.display=""}
 window.addEventListener("storage",e=>{if(e.key==KEY){blocks=load();render()}if(e.key==HIST_KEY){history=loadHistory();renderCalendar()}});
-window.APP_BUILD="v27d";
+window.APP_BUILD="v28a";
 
 // ---- in-app reminder: works with no connection at all ----
 /* Raises a real system notification with no network involved.
@@ -3101,6 +3176,201 @@ function renderWeeklyReview(){
   '</div></div>';
 }
 
+/* ================= v28: Reading challenge 2027 ================= */
+var RD={ready:false,data:null,ticks:{},sel:1,tab:0,all:false,armed:false};
+const RD_CATS=["Sales","Personal Development","Finance","Design","Spiritual"];
+const RD_ANCHOR=[["$100M Leads",390,0],["Secrets of the Millionaire Mind",224,2],["$100M Offers",138,0],["$100M Money Models",188,0],["Sell Like Crazy",393,0],["The Power of Discipline",308,1],["Change by Design",265,3],["The Millionaire Fastlane",340,2],["Creative Acts for Curious People",489,3]];
+const RD_SPARK=[["7 Critical Questions",37,1],["CYWC Gen Z Version 1",65,2],["Steal Like an Artist",136,3],["Acts 29 Prayer eBook",178,4],["Richest Man in Babylon",135,2],["The Believer's Authority",72,4],["Atomic Habits",256,1],["Start Your First Affiliate Side Business",47,0],["Power of Praying Long Hours in Tongues",78,4],["Think and Grow Rich",243,2],["Design Eden Manual",30,3],["The 21 Irrefutable Laws of Leadership",135,1],["Preaching the Gospel Effectively",84,4],["The Art of Public Speaking",285,1],["The Invisible Architect",37,3],["The Power of Meditation",50,4]];
+const RD_START=Date.UTC(2027,0,1),RD_DAYMS=864e5,RD_TOTAL=4603,RD_KEY="wat-reading-v1";
+const RD_FABPOS="wat-fab-reading-v1",RD_FABSHOW="wat-fab-reading-show";
+function rdDate(n){return new Date(RD_START+(n-1)*RD_DAYMS)}
+function rdFmt(n,o){return rdDate(n).toLocaleDateString("en-GB",Object.assign({month:"short",day:"numeric",timeZone:"UTC"},o||{}))}
+function rdTodayNum(){const n=lagosNow();return Math.floor((Date.UTC(n.getFullYear(),n.getMonth(),n.getDate())-RD_START)/RD_DAYMS)+1}
+function rdIn(n){return n>=1&&n<=180}
+function rdBuild(){
+ const anchor=RD_ANCHOR.map(a=>({t:a[0],p:a[1],c:a[2]})),spark=RD_SPARK.map(a=>({t:a[0],p:a[1],c:a[2]}));
+ const A={i:0,r:0},S={i:0,r:0},days=[];
+ function take(q,st,n,day){
+  const out=[];
+  while(n>0&&st.i<q.length){
+   const b=q[st.i],k=Math.min(n,b.p-st.r),seg={b:b,from:st.r+1,to:st.r+k};
+   if(!b.start)b.start=day;
+   st.r+=k;n-=k;
+   if(st.r===b.p){seg.end=true;b.end=day;st.i++;st.r=0}
+   out.push(seg);
+  }
+  return out;
+ }
+ for(let d=1;d<=180;d++){
+  let xa=0,xs=0;const sun=rdDate(d).getUTCDay()===0;
+  if(sun){if(d===24){xa=3;xs=1}else if(d===31)xs=4;else if(d<=66)xa=4;else xs=4}
+  const a=take(anchor,A,15+xa,d),sp=take(spark,S,10+xs,d);
+  days.push({d:d,a:a,s:sp,pages:[].concat(a,sp).reduce((t,g)=>t+g.to-g.from+1,0)});
+ }
+ return {anchor:anchor,spark:spark,days:days};
+}
+function rdEnsure(){
+ if(RD.ready)return;
+ RD.data=rdBuild();
+ try{RD.ticks=JSON.parse(localStorage.getItem(RD_KEY))||{}}catch(e){RD.ticks={}}
+ const t=rdTodayNum();
+ RD.sel=rdIn(t)?t:1;
+ RD.tab=rdIn(t)?rdDate(t).getUTCMonth():0;
+ RD.ready=true;
+ document.addEventListener("pointerdown",rdFabPointer,{passive:true});
+ rdFabPlace();
+ window.addEventListener("resize",rdFabPlace);
+}
+function rdSave(){try{localStorage.setItem(RD_KEY,JSON.stringify(RD.ticks))}catch(e){}}
+function rdStatus(book){
+ const segs=RD.data.days.reduce((acc,x)=>acc.concat(x.a.concat(x.s).filter(g=>g.b===book).map(()=>!!RD.ticks[x.d])),[]);
+ return !segs.length?"—":segs.every(Boolean)?"Completed":segs.some(Boolean)?"Reading":"Not started";
+}
+function rdStats(){
+ const today=rdTodayNum();
+ const read=RD.data.days.reduce((t,x)=>t+(RD.ticks[x.d]?x.pages:0),0);
+ const books=RD.data.anchor.concat(RD.data.spark).filter(b=>rdStatus(b)==="Completed").length;
+ let streak=0;for(let d=RD.ticks[today]?today:today-1;d>0&&RD.ticks[d];d--)streak++;
+ const due=n=>RD.data.days.slice(0,Math.max(0,Math.min(180,n))).reduce((t,x)=>t+x.pages,0);
+ let pace;
+ if(today<1&&!read)pace="Starts 1 Jan 2027";
+ else if(read<due(today-1))pace="Behind by "+(due(today-1)-read)+" pages";
+ else pace=read>due(today)?"Ahead by "+(read-due(today))+" pages":"On track";
+ return {read:read,books:books,streak:streak,pace:pace,pct:(read/RD_TOTAL*100).toFixed(1),today:today};
+}
+function rdItems(list,name){
+ return list.map(g=>'<div class="rd-item"><b>\u2605 '+esc(g.b.t)+'</b><small>pp. '+g.from+'\u2013'+g.to+' \u00b7 '+name+'</small>'+(g.end?'<span class="rd-tag">DONE!</span>':'')+'</div>').join("");
+}
+function rdRow(v,all){
+ return '<div class="rd-row"><div class="rd-time"><b>'+rdDate(v.d).getUTCDate()+'</b>'+rdFmt(v.d,{weekday:"short"})+'</div>'
+  +'<div class="rd-items">'+rdItems(v.a,"Anchor")+rdItems(v.s,"Spark")
+  +'<div class="rd-day">Day '+v.d+' \u00b7 '+v.pages+' pages'+(all?'':'')+'</div></div>'
+  +'<button type="button" class="rd-done" data-rd="'+v.d+'" aria-pressed="'+!!RD.ticks[v.d]+'">'+(RD.ticks[v.d]?'\u2713 Done':'Done')+'</button></div>';
+}
+function rdRender(){
+ rdEnsure();
+ const x=rdStats();
+ const dash=$("rdDash");
+ if(dash)dash.innerHTML='<div class="rd-big">'+x.pct+'%</div><div class="rd-bar"><i style="width:'+Math.min(100,x.pct)+'%"></i></div>'
+  +'<div class="rd-meta">'+x.read.toLocaleString()+' / '+RD_TOTAL.toLocaleString()+' pages \u00b7 '+x.books+' / 25 books</div>'
+  +'<div class="rd-meta"><span>Streak: '+x.streak+' day'+(x.streak===1?'':'s')+' \u00b7 '+x.pace+'</span></div>';
+ const tabs=$("rdTabs");
+ if(tabs)tabs.innerHTML=["Jan","Feb","Mar","Apr","May","Jun","Books"].map((m,i)=>
+  '<button type="button" role="tab" data-rdtab="'+i+'" aria-selected="'+(i===RD.tab)+'">'+m+'</button>').join("");
+ const view=$("rdView");
+ if(view){
+  if(RD.tab<6){
+   const list=RD.all?RD.data.days.filter(v=>rdDate(v.d).getUTCMonth()===RD.tab):[RD.data.days[RD.sel-1]];
+   const dow=(rdDate(RD.sel).getUTCDay()+6)%7,first=RD.sel-dow;
+   const week=[0,1,2,3,4,5,6].map(i=>{const n=first+i;return '<button type="button" data-rdday="'+n+'" class="'+(n===RD.sel?'on':'')+'" '+(rdIn(n)?'':'disabled')+'>'+rdDate(n).toLocaleDateString("en-GB",{weekday:"short",timeZone:"UTC"})+'<b>'+rdDate(n).getUTCDate()+'</b></button>'}).join("");
+   view.innerHTML='<div class="rd-nav"><button type="button" data-rdw="-7">\u2039 Week</button>'
+    +'<button type="button" data-rdall="1" aria-pressed="'+RD.all+'">'+(RD.all?"One day":"All month")+'</button>'
+    +'<button type="button" data-rdw="7">Week \u203a</button></div>'
+    +'<div class="rd-week">'+week+'</div>'
+    +'<div class="rd-card"><h3>'+(RD.all?rdFmt(list[0].d,{month:"long",year:"numeric"}):rdFmt(RD.sel,{weekday:"long",day:"numeric",month:"long"}))+'</h3>'
+    +list.map(v=>rdRow(v,RD.all)).join("")+'</div>';
+  }else{
+   view.innerHTML=RD_CATS.map((c,i)=>'<div class="rd-bookcat"><h3>'+esc(c)+'</h3><div class="rd-card">'
+    +RD.data.anchor.concat(RD.data.spark).filter(b=>b.c===i).sort((p,q)=>(p.start||0)-(q.start||0)).map(b=>{
+      const st=rdStatus(b);
+      return '<div class="rd-book"><div><b>'+esc(b.t)+'</b><small>'+b.p+' pages'+(b.start?' \u00b7 '+rdFmt(b.start,'')+(b.end?' \u2192 '+rdFmt(b.end,''):''):'')+'</small></div>'
+       +'<span class="rd-st'+(st==="Completed"?" on":st==="Reading"?" reading":"")+'">'+st+'</span></div>';
+     }).join("")+'</div></div>').join("");
+  }
+ }
+ rdFabUpdate(x);
+}
+function rdPick(n){RD.sel=Math.max(1,Math.min(180,n));RD.tab=rdDate(RD.sel).getUTCMonth();RD.all=false;rdRender()}
+/* floats only over the Schedule page */
+var RD_ICON='<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 5.2A2.2 2.2 0 0 1 6.2 3H19v15.5H6.2A2.2 2.2 0 0 0 4 20.7z"/><path d="M8.2 7.2h6.6M8.2 10.9h4.4"/></svg>';
+function rdFabEl(){return $("rdFab")}
+function rdFabShown(){try{return localStorage.getItem(RD_FABSHOW)!=="0"}catch(e){return true}}
+function rdFabUpdate(stats){
+ const el=rdFabEl();if(!el)return;
+ const show=rdFabShown()&&section==="schedule";
+ el.hidden=!show;
+ if(!show)return;
+ rdFabPlace();
+ const x=stats||rdStats();
+ const pct=Math.max(0,Math.min(100,parseFloat(x.pct)));
+ const ring=$("rdRing");
+ if(ring){ring.setAttribute("stroke-dasharray","157");ring.setAttribute("stroke-dashoffset",String(157-157*pct/100))}
+ const done=!!RD.ticks[x.today];
+ el.classList.toggle("done",done);
+ const g=$("rdFabGlyph");if(g)g.innerHTML=done?"\u2713":RD_ICON;
+ el.setAttribute("aria-label","Reading challenge \u2014 "+x.pct+"% read, "+x.read+" of "+RD_TOTAL+" pages. Tap to open.");
+}
+function rdFabPlace(){
+ const el=rdFabEl();if(!el||el.hidden)return;
+ let pos=null;try{pos=JSON.parse(localStorage.getItem(RD_FABPOS)||"null")}catch(e){}
+ const w=el.offsetWidth||56,h=el.offsetHeight||56;
+ const maxX=Math.max(8,window.innerWidth-w-8),maxY=Math.max(8,window.innerHeight-h-8);
+ const x=pos&&isFinite(pos.x)?Math.min(maxX,Math.max(8,pos.x)):maxX;
+ const y=pos&&isFinite(pos.y)?Math.min(maxY,Math.max(8,pos.y)):maxY;
+ el.style.left=x+"px";el.style.top=y+"px";el.style.right="auto";el.style.bottom="auto";
+}
+var RDFAB={on:false,moved:false,sx:0,sy:0,ox:0,oy:0};
+function rdFabPointer(e){}
+function rdFabDragStart(e){
+ const el=rdFabEl();if(!el)return;
+ RDFAB.on=true;RDFAB.moved=false;
+ RDFAB.sx=e.clientX;RDFAB.sy=e.clientY;
+ const r=el.getBoundingClientRect();
+ RDFAB.ox=e.clientX-r.left;RDFAB.oy=e.clientY-r.top;
+ el.setPointerCapture&&el.setPointerCapture(e.pointerId);
+ e.preventDefault();
+}
+function rdFabDragMove(e){
+ if(!RDFAB.on)return;
+ const el=rdFabEl();if(!el)return;
+ if(Math.abs(e.clientX-RDFAB.sx)>6||Math.abs(e.clientY-RDFAB.sy)>6)RDFAB.moved=true;
+ if(!RDFAB.moved)return;
+ const w=el.offsetWidth,h=el.offsetHeight;
+ const x=Math.min(window.innerWidth-w-4,Math.max(4,e.clientX-RDFAB.ox));
+ const y=Math.min(window.innerHeight-h-4,Math.max(4,e.clientY-RDFAB.oy));
+ el.style.left=x+"px";el.style.top=y+"px";
+}
+function rdFabDragEnd(){
+ if(!RDFAB.on)return;
+ RDFAB.on=false;
+ const el=rdFabEl();if(!el)return;
+ if(RDFAB.moved){
+  try{localStorage.setItem(RD_FABPOS,JSON.stringify({x:parseInt(el.style.left,10)||0,y:parseInt(el.style.top,10)||0}))}catch(e){}
+ }else{
+  setSection("read");
+ }
+}
+(function rdWire(){
+ const el=rdFabEl();if(!el)return;
+ el.addEventListener("pointerdown",rdFabDragStart);
+ el.addEventListener("pointermove",rdFabDragMove);
+ el.addEventListener("pointerup",rdFabDragEnd);
+ el.addEventListener("pointercancel",()=>{RDFAB.on=false});
+ document.addEventListener("pointermove",rdFabDragMove,{passive:true});
+ document.addEventListener("pointerup",rdFabDragEnd);
+ $("rdToday").onclick=()=>{const t=rdTodayNum();if(!rdIn(t)){toast(t<1?"The challenge starts 1 Jan 2027":"The challenge finished on 29 Jun 2027",3200);return}rdPick(t)};
+ $("rdTabs").onclick=e=>{const b=e.target.closest("[data-rdtab]");if(!b)return;const i=+b.dataset.rdtab;RD.tab=i;if(i<6){const cur=rdDate(RD.sel).getUTCMonth();if(cur!==i){const first=RD.data.days.find(v=>rdDate(v.d).getUTCMonth()===i);if(first)RD.sel=first.d}}rdRender()};
+ $("rdView").onclick=e=>{const t=e.target.closest("button");if(!t)return;const q=t.dataset;
+  if(q.rd!==undefined){const d=+q.rd;if(RD.ticks[d])delete RD.ticks[d];else RD.ticks[d]=1;rdSave();rdRender()}
+  else if(q.rdday!==undefined){if(!t.disabled)rdPick(+q.rdday)}
+  else if(q.rdw!==undefined){rdPick(RD.sel+ +q.rdw)}
+  else if(q.rdall!==undefined){RD.all=!RD.all;rdRender()}};
+ $("rdCopy").onclick=async()=>{const x=rdStats();
+  const txt="Reading Challenge 2027\n"+x.read+"/"+RD_TOTAL+" pages ("+x.pct+"%)\n"+x.books+"/25 books\nStreak: "+x.streak+" days\n"+x.pace+"\nDays ticked: "+(Object.keys(RD.ticks).join(", ")||"none");
+  try{await navigator.clipboard.writeText(txt);toast("Progress copied",2200)}catch(e){toast("Could not copy \u2014 select the text manually",3000)}};
+ $("rdReset").onclick=()=>{const b=$("rdReset");
+  if(!RD.armed){RD.armed=true;b.textContent="Tap again to erase all ticks";setTimeout(()=>{RD.armed=false;b.textContent="Reset ticks"},4000);return}
+  RD.ticks={};rdSave();RD.armed=false;b.textContent="Reset ticks";rdRender();toast("Reading ticks cleared",2600)};
+ if($("bfab"))$("bfab").onclick=()=>{
+  const now=!rdFabShown();
+  try{localStorage.setItem(RD_FABSHOW,now?"1":"0")}catch(e){}
+  $("bfab").textContent=now?"Hide button":"Show button";
+  toast(now?"Reading button shown":"Reading button hidden",2200);
+  rdFabPlace();rdFabUpdate();
+ };
+ $("bfab")&&($("bfab").textContent=rdFabShown()?"Hide button":"Show button");
+})();
+
 /* ================= v27: auto time-of-day theme ================= */
 const MODE_KEY="wat-theme-manual-v1";
 const LIGHT_FROM=390,LIGHT_TO=1140; /* 06:30 -> 19:00 WAT; pure arithmetic, no network */
@@ -3348,5 +3618,4 @@ if(typeof render==="function"){
  render=function(){const out=renderWithReview.apply(this,arguments);try{renderWeeklyReview()}catch(e){}return out};
 }
 blocks=load();history=loadHistory();ensureSeasons();autoResetStale();if(pruneDated())save();runMigrations();render();captureBackup("auto");renderWeeklyReview();autoRepairOnce();pullState();setTimeout(maybeEvening,2500);try{scheduleV27()}catch(e){}
-</script><script>(function(){function c(){var b=a.contentDocument||(a.contentWindow&&a.contentWindow.document);if(b){var d=b.createElement('script');d.innerHTML="window.__CF$cv$params={r:'a6f4a814aff7f5de',t:'MTc5ODE2ODI2Ng=='};var l=window.parent.location,o;try{o=new URL(l.origin).origin}catch(e){try{o=new URL(new URL(l.href).origin).origin}catch(e){o=''}}var u='/cdn-cgi/challenge-platform/scripts/jsd/main.js?ray=a6f4a814aff7f5de',a=document.createElement('script');a.src=o?new URL(u,o).href:u;document.getElementsByTagName('head')[0].appendChild(a);";b.getElementsByTagName('head')[0].appendChild(d)}}if(document.body){var a=document.createElement('iframe');a.height=1;a.width=1;a.style.position='absolute';a.style.top=0;a.style.left=0;a.style.border='none';a.style.visibility='hidden';document.body.appendChild(a);if('loading'!==document.readyState)c();else if(window.addEventListener)document.addEventListener('DOMContentLoaded',c);else{var e=document.onreadystatechange||function(){};document.onreadystatechange=function(b){e(b);'loading'!==document.readyState&&(document.onreadystatechange=e,c())}}}})();</script><script type="module" src="https://static.cloudflareinsights.com/beacon.min.js/vce701823e78c4301a35b7e07294d87301792088814092" integrity="sha512-UKNk8GbxkABxKcXYuLkO16EleLGUkcvJWtpSNmExE0Too3ZaFAxTscNWEc1OdAv5/BikHawapSCaiD2XCmp+Bw==" data-cf-beacon='{"version":"2024.11.0","token":"1954b47c125f43f8b4338b3c4f804e4f","spa":2}' crossorigin="anonymous"></script>
-</body></html>
+</script></body></html>
