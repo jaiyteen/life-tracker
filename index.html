@@ -532,7 +532,7 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
 </script></head>
 <body data-sec="schedule"><canvas id="confettiCanvas"></canvas><button type="button" id="rdFab" class="rd-fab" aria-label="Open the reading challenge" hidden><svg viewBox="0 0 56 56" aria-hidden="true"><circle class="rd-ring-bg" cx="28" cy="28" r="25"/><circle class="rd-ring" id="rdRing" cx="28" cy="28" r="25" stroke-dasharray="157" stroke-dashoffset="157"/></svg><span id="rdFabGlyph" aria-hidden="true">▭</span></button><div class="wrap">
 <header class="top">
- <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Life Tracker <span id="bv" class="sub" title="App version">v28a</span></div>
+ <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Life Tracker <span id="bv" class="sub" title="App version">v28b</span></div>
  <div class="top-actions">
   <span id="net" role="status" style="display:none">Offline</span>
   
@@ -988,6 +988,14 @@ document.addEventListener("click",e=>{
 
 // ---- one-time data migrations (run once per device) ----
 const MIGRATIONS=[
+ {id:"2026-12-plan-tomorrow",run(){
+  const last={};blocks.forEach(b=>{if(b&&isFinite(b.end))last[b.day]=Math.max(last[b.day]||0,b.end)});
+  for(let d=0;d<7;d++){
+   const e=last[d];if(!e||e>=1440)continue;
+   if(blocks.some(b=>b.day===d&&/^plan tomorrow/i.test(String(b.title||""))))continue;
+   blocks.push({id:uid(),day:d,start:e,end:Math.min(1440,e+10),title:"Plan tomorrow: 10 minutes — tomorrow’s top 3 and anything unfinished",cat:"buffer",tag:"buffer",status:"Planned",prop:false,notes:[]});
+  }
+ }},
  {id:"2026-12-wed20-wealthiq",run(){
   const b=blocks.find(x=>x.day===3&&x.start===1200&&/skills\s*&\s*tech/i.test(x.title));
   if(b){b.title="WealthIQ class";b.cat="finance";b.tag="anchor"}
@@ -1337,7 +1345,14 @@ function seed(){
 6|19:30|20:00|buffer|buffer|Get set and log on
 6|21:00|21:30|buffer|buffer|Chats & follow-ups: reply, reach out to my guys
 6|21:30|22:00|buffer|buffer|Plan next week: review the week and adjust blocks
-6|22:00|22:30|buffer|buffer|Shower, wind down, early bed for 5:00 AM prayer`;
+6|22:00|22:30|buffer|buffer|Shower, wind down, early bed for 5:00 AM prayer
+0|21:00|21:10|buffer|buffer|Plan tomorrow: 10 minutes — tomorrow’s top 3 and anything unfinished
+1|22:30|22:40|buffer|buffer|Plan tomorrow: 10 minutes — tomorrow’s top 3 and anything unfinished
+2|23:00|23:10|buffer|buffer|Plan tomorrow: 10 minutes — tomorrow’s top 3 and anything unfinished
+3|23:00|23:10|buffer|buffer|Plan tomorrow: 10 minutes — tomorrow’s top 3 and anything unfinished
+4|23:00|23:10|buffer|buffer|Plan tomorrow: 10 minutes — tomorrow’s top 3 and anything unfinished
+5|23:00|23:10|buffer|buffer|Plan tomorrow: 10 minutes — tomorrow’s top 3 and anything unfinished
+6|22:30|22:40|buffer|buffer|Plan tomorrow: 10 minutes — tomorrow’s top 3 and anything unfinished`;
  add(4,"16:00","18:00","Prayer with a partner (agreed time)","spiritual","anchor");
  Q.split("\n").forEach(l=>{const[d,a,b,c,g,t]=l.split("|");add(+d,a,b,t,c,g,true)});
  return S;
@@ -1659,7 +1674,7 @@ function renderVerticalDay(d,S,E,nowM){
 }
 
 function render(){
- const S=full?0:300,E=full?1440:1380,td=todayIdx(),nowM=nowMinutesWAT();
+ const S=full?0:300,E=full?1440:1390,td=todayIdx(),nowM=nowMinutesWAT();
  SHOWN=shownBlocks();
  const days=fDay=="all"?[0,1,2,3,4,5,6]:[+fDay];
  $("b24").textContent=full?"Show 5 AM–11 PM":"Show 24h";
@@ -2676,7 +2691,7 @@ function openFromLink(){
 if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js").catch(()=>{})}
 if(hasPush()&&Notification.permission=="granted"){$("bnot").textContent="🔔 On";$("btest").style.display=""}
 window.addEventListener("storage",e=>{if(e.key==KEY){blocks=load();render()}if(e.key==HIST_KEY){history=loadHistory();renderCalendar()}});
-window.APP_BUILD="v28a";
+window.APP_BUILD="v28b";
 
 // ---- in-app reminder: works with no connection at all ----
 /* Raises a real system notification with no network involved.
