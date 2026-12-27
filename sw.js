@@ -1,5 +1,5 @@
 // Weekly Schedule service worker — offline app shell + push notifications
-const CACHE = "wat-shell-v15";
+const CACHE = "wat-shell-v16";
 const SHELL = ["/", "/index.html", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png"];
 
 self.addEventListener("install", (e) => {
