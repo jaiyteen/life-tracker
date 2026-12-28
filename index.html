@@ -345,7 +345,7 @@ dialog{padding:20px;border-radius:16px;box-shadow:0 20px 48px #0002}
 .set-row button{flex:none}
 @media(max-width:430px){
  .set-row .sub{font-size:11.5px;max-width:34ch}
- .sec-tabs button{font-size:11px;padding:8px 2px;letter-spacing:.01em}
+ .sec-tabs button{font-size:12.5px;padding:8px 3px;letter-spacing:.01em}
 }
 .season-list .bk-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--ln)}
 .bk-row .bk-acts{display:flex;gap:6px;flex:none}
@@ -553,8 +553,8 @@ body[data-sec="act"] :is(.sec-sched,.sec-core,.sec-wk,.sec-cal,.sec-set,.sec-rea
 .act-del{flex:none;width:30px;height:30px;border-radius:50%;border:1px solid transparent;background:transparent;color:var(--mu);font-size:18px;line-height:1;padding:0}
 .act-del:hover{background:var(--tint);color:var(--tx)}
 .act-tools{display:flex;gap:8px;margin-top:12px}
-.rd-back{display:inline-flex;align-items:center;gap:6px;margin-bottom:10px;background:transparent;border:1px solid var(--ln2);color:var(--mu);border-radius:999px;padding:7px 14px;font-size:13px;font-weight:600}
-.rd-back:hover{background:var(--tint);color:var(--tx)}
+.rd-back,.sec-back{display:inline-flex;}align-items:center;gap:6px;margin-bottom:10px;background:transparent;border:1px solid var(--ln2);color:var(--mu);border-radius:999px;padding:7px 14px;font-size:13px;font-weight:600}
+.rd-back:hover,.sec-back:hover{background:var(--tint);color:var(--tx)}
 .rd-dot{position:absolute;top:0;right:0;width:13px;height:13px;border-radius:50%;background:#ff3b30;border:2px solid var(--sf);box-shadow:0 0 0 1px rgba(0,0,0,.08);animation:rdDotPulse 2.4s ease-in-out infinite;pointer-events:none}
 .rd-dot[hidden]{display:none}
 .rd-fab.free{border-color:#ff3b30}
@@ -570,7 +570,7 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
 </script></head>
 <body data-sec="schedule"><canvas id="confettiCanvas"></canvas><button type="button" id="rdFab" class="rd-fab" aria-label="Open the reading challenge" hidden><svg viewBox="0 0 56 56" aria-hidden="true"><circle class="rd-ring-bg" cx="28" cy="28" r="25"/><circle class="rd-ring" id="rdRing" cx="28" cy="28" r="25" stroke-dasharray="157" stroke-dashoffset="157"/></svg><span id="rdFabGlyph" aria-hidden="true">▭</span><i class="rd-dot" id="rdDot" hidden aria-hidden="true"></i></button><div class="wrap">
 <header class="top">
- <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Life Tracker <span id="bv" class="sub" title="App version">v29b</span></div>
+ <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Life Tracker <span id="bv" class="sub" title="App version">v30</span></div>
  <div class="top-actions">
   <span id="net" role="status" style="display:none">Offline</span>
   
@@ -582,7 +582,6 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
  <button type="button" class="on" data-sec="schedule" aria-controls="schedule" aria-pressed="true">Schedule</button>
  <button type="button" data-sec="core" aria-controls="core" aria-pressed="false">Core areas</button>
  <button type="button" data-sec="week" aria-controls="week" aria-pressed="false">Week summary</button>
- <button type="button" data-sec="cal" aria-controls="calendar" aria-pressed="false">History</button>
  <button type="button" data-sec="act" aria-controls="activities" aria-pressed="false">Activities</button>
  <button type="button" data-sec="set" aria-controls="settings" aria-pressed="false">Settings</button>
 </nav>
@@ -681,6 +680,7 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
    <h3>Appearance</h3>
    <div class="set-row"><div><b>Message button</b><div class="sub">Floats on every page and opens Reading — drag it anywhere</div></div><button type="button" id="bfab">Hide button</button></div>
    <div class="set-row"><div><b>Reading challenge</b><div class="sub">The 2027 plan — open it without the floating button</div></div><button type="button" id="bopenrd">Open Reading</button></div>
+   <div class="set-row"><div><b>History</b><div class="sub">Every day you have logged — calendar, streaks and the CSV export</div></div><button type="button" id="bopenhist">Open History</button></div>
  <div class="set-row"><div><b>Theme</b><div class="sub">Follows your clock — light 6:30 AM–7:00 PM</div></div><button type="button" id="btheme">Light theme</button></div>
   </div>
 
@@ -691,6 +691,7 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
  </section>
 
  <section id="calendar" class="panel section-panel cal sec-cal" aria-labelledby="calendar-title">
+  <button type="button" id="histBack" class="sec-back">‹ Back to Settings</button>
   <div class="panel-hd">
    <h2 id="calendar-title">History</h2>
    <button type="button" id="bcsvAll">Download history CSV</button>
@@ -1582,7 +1583,7 @@ function layout(list){
 const H=36;const VIEW_ONLY=false;const ZONES=[{day:1,start:480,end:960,label:"At school"},{day:2,start:600,end:1020,label:"At school"},{day:3,start:480,end:1020,label:"School & CBS"},{day:5,start:600,end:1020,label:"At school"}];
 
 function setSection(value){
- if(value==="read"&&section&&section!=="read")rdPrev=section;
+ if(section&&section!==value){if(value==="read")rdPrev=section;if(value==="cal")histPrev=section;}
  section=value;
  document.body.dataset.sec=value;
  document.querySelectorAll(".sec-tabs button").forEach(btn=>{
@@ -1591,7 +1592,7 @@ function setSection(value){
   btn.setAttribute("aria-pressed",String(selected));
  });
  render();
- if(value==="read"&&typeof rdBackLabel==="function"){try{rdBackLabel()}catch(e){}}
+ if(typeof refreshBacks==="function"){try{refreshBacks()}catch(e){}}
 }
 
 function setScheduleDay(day){
@@ -2747,7 +2748,7 @@ function openFromLink(){
 if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js").catch(()=>{})}
 if(hasPush()&&Notification.permission=="granted"){$("bnot").textContent="🔔 On";$("btest").style.display=""}
 window.addEventListener("storage",e=>{if(e.key==KEY){blocks=load();render()}if(e.key==HIST_KEY){history=loadHistory();renderCalendar()}});
-window.APP_BUILD="v29b";
+window.APP_BUILD="v30";
 
 // ---- in-app reminder: works with no connection at all ----
 /* Raises a real system notification with no network involved.
@@ -3696,6 +3697,7 @@ blocks=load();history=loadHistory();ensureSeasons();autoResetStale();if(pruneDat
 <script>
 /* ===================== v29: message button, free blocks, activities ===================== */
 if(typeof rdPrev!=="string"||!rdPrev)rdPrev="schedule";
+if(typeof histPrev!=="string"||!histPrev)histPrev="set";
 var SECNAME={schedule:"Schedule",core:"Core areas",week:"Week summary",cal:"History",act:"Activities",set:"Settings",read:"Reading"};
 var FB_MIN=15;
 
@@ -3747,6 +3749,14 @@ function freeTick(){
 function rdBackLabel(){
  const b=document.getElementById("rdBack");if(!b)return;
  b.textContent="\u2039 Back to "+((SECNAME&&SECNAME[rdPrev])||"Schedule");
+}
+function histBackLabel(){
+ const b=document.getElementById("histBack");if(!b)return;
+ b.textContent="\u2039 Back to "+((SECNAME&&SECNAME[histPrev])||"Settings");
+}
+function refreshBacks(){
+ try{rdBackLabel()}catch(e){}
+ try{histBackLabel()}catch(e){}
 }
 
 /* ------------------------------- activities ------------------------------- */
@@ -3823,8 +3833,12 @@ function actRender(){
  const bk=document.getElementById("rdBack");
  if(bk)bk.onclick=()=>setSection(rdPrev||"schedule");
  const op=document.getElementById("bopenrd");
- if(op)op.onclick=()=>setSection("read");
+ if(op)op.onclick=()=>{setSection("read");try{window.scrollTo(0,0)}catch(e){}};
+ const hb=document.getElementById("histBack");
+ if(hb)hb.onclick=()=>setSection(histPrev||"set");
+ const oh=document.getElementById("bopenhist");
+ if(oh)oh.onclick=()=>{setSection("cal");try{window.scrollTo(0,0)}catch(e){}};
 })();
 
-actLoad();actRender();rdDotUpdate();rdBackLabel();
+actLoad();actRender();rdDotUpdate();refreshBacks();
 </script></body></html>
