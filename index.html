@@ -213,6 +213,8 @@ button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-vis
 .sec-tabs{display:flex;gap:22px;min-height:52px;align-items:stretch;border-bottom:1px solid var(--ln2)}
 .sec-tabs button{background:transparent;border:0;border-bottom:2px solid transparent;border-radius:0;padding:8px 2px;color:var(--mu);font-weight:600;white-space:nowrap}
 .sec-tabs button.on{border-bottom-color:var(--ac);color:var(--tx)}
+.sec-tabs button{position:relative}
+.sec-tabs button+button::before{content:"";position:absolute;top:50%;left:-11px;width:1px;height:15px;margin-top:-7px;background:var(--ln2);border-radius:1px;pointer-events:none}
 main{padding-top:26px}
 body[data-sec="schedule"] :is(.sec-core,.sec-wk,.sec-cal,.sec-set),
 body[data-sec="core"] :is(.sec-sched,.sec-wk,.sec-cal,.sec-set),
@@ -290,6 +292,7 @@ dialog{padding:20px;border-radius:16px;box-shadow:0 20px 48px #0002}
  .wrap{padding:0 16px 24px}
  .top{min-height:64px}
  .sec-tabs{gap:17px;min-height:45px}
+ .sec-tabs button+button::before{left:-8px}
  main{padding-top:19px}
  .schedule-layout{grid-template-columns:minmax(0,1fr);gap:14px}
  .schedule-aside,.show-week .schedule-aside{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
@@ -299,6 +302,7 @@ dialog{padding:20px;border-radius:16px;box-shadow:0 20px 48px #0002}
  .brand-mark{width:28px;height:28px;border-radius:8px}
  .sec-tabs{gap:0;justify-content:space-between}
  .sec-tabs button{font-size:12px}
+ .sec-tabs button+button::before{left:-1px;height:13px;margin-top:-6px}
  .top-actions{gap:6px}
  .top-actions .pri,.menu summary{padding-inline:9px}
  .week-heading{margin-bottom:14px;align-items:center}
@@ -341,7 +345,7 @@ dialog{padding:20px;border-radius:16px;box-shadow:0 20px 48px #0002}
 .set-row button{flex:none}
 @media(max-width:430px){
  .set-row .sub{font-size:11.5px;max-width:34ch}
- .sec-tabs button{font-size:11.5px}
+ .sec-tabs button{font-size:11px;padding:8px 2px;letter-spacing:.01em}
 }
 .season-list .bk-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--ln)}
 .bk-row .bk-acts{display:flex;gap:6px;flex:none}
@@ -566,7 +570,7 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
 </script></head>
 <body data-sec="schedule"><canvas id="confettiCanvas"></canvas><button type="button" id="rdFab" class="rd-fab" aria-label="Open the reading challenge" hidden><svg viewBox="0 0 56 56" aria-hidden="true"><circle class="rd-ring-bg" cx="28" cy="28" r="25"/><circle class="rd-ring" id="rdRing" cx="28" cy="28" r="25" stroke-dasharray="157" stroke-dashoffset="157"/></svg><span id="rdFabGlyph" aria-hidden="true">▭</span><i class="rd-dot" id="rdDot" hidden aria-hidden="true"></i></button><div class="wrap">
 <header class="top">
- <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Life Tracker <span id="bv" class="sub" title="App version">v29a</span></div>
+ <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Life Tracker <span id="bv" class="sub" title="App version">v29b</span></div>
  <div class="top-actions">
   <span id="net" role="status" style="display:none">Offline</span>
   
@@ -2743,7 +2747,7 @@ function openFromLink(){
 if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js").catch(()=>{})}
 if(hasPush()&&Notification.permission=="granted"){$("bnot").textContent="🔔 On";$("btest").style.display=""}
 window.addEventListener("storage",e=>{if(e.key==KEY){blocks=load();render()}if(e.key==HIST_KEY){history=loadHistory();renderCalendar()}});
-window.APP_BUILD="v29a";
+window.APP_BUILD="v29b";
 
 // ---- in-app reminder: works with no connection at all ----
 /* Raises a real system notification with no network involved.
