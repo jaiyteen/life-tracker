@@ -572,7 +572,7 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
 </script></head>
 <body data-sec="schedule"><canvas id="confettiCanvas"></canvas><button type="button" id="rdFab" class="rd-fab" aria-label="Open the reading challenge" hidden><svg viewBox="0 0 56 56" aria-hidden="true"><circle class="rd-ring-bg" cx="28" cy="28" r="25"/><circle class="rd-ring" id="rdRing" cx="28" cy="28" r="25" stroke-dasharray="157" stroke-dashoffset="157"/></svg><span id="rdFabGlyph" aria-hidden="true">▭</span><i class="rd-dot" id="rdDot" hidden aria-hidden="true"></i></button><div class="wrap">
 <header class="top">
- <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Life Tracker <span id="bv" class="sub" title="App version">v31</span></div>
+ <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Life Tracker <span id="bv" class="sub" title="App version">v32</span></div>
  <div class="top-actions">
   <span id="net" role="status" style="display:none">Offline</span>
   
@@ -684,6 +684,7 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
    <div class="set-row"><div><b>Reading challenge</b><div class="sub">The 2027 plan — open it without the floating button</div></div><button type="button" id="bopenrd">Open Reading</button></div>
    <div class="set-row"><div><b>History</b><div class="sub">Every day you have logged — calendar, streaks and the CSV export</div></div><button type="button" id="bopenhist">Open History</button></div>
  <div class="set-row"><div><b>Theme</b><div class="sub">Follows your clock — light 6:30 AM–7:00 PM</div></div><button type="button" id="btheme">Light theme</button></div>
+ <div class="set-row"><div><b>Tap sounds</b><div class="sub">A short click when you press a button — quieter at night</div></div><button type="button" id="bsound">Sound on</button></div>
   </div>
 
   <div class="set-group">
@@ -2753,7 +2754,7 @@ function openFromLink(){
 if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js").catch(()=>{})}
 if(hasPush()&&Notification.permission=="granted"){$("bnot").textContent="🔔 On";$("btest").style.display=""}
 window.addEventListener("storage",e=>{if(e.key==KEY){blocks=load();render()}if(e.key==HIST_KEY){history=loadHistory();renderCalendar()}});
-window.APP_BUILD="v31";
+window.APP_BUILD="v32";
 
 // ---- in-app reminder: works with no connection at all ----
 /* Raises a real system notification with no network involved.
@@ -3861,5 +3862,55 @@ function actRender(){
 })();
 
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("#pulseCheckin");if(b){e.preventDefault();try{openEvening()}catch(err){}}});
+
+/* ---------------------------- tap sounds ---------------------------- */
+var SND_KEY="wat-sound-v1",SND_AC=null;
+function sndOn(){try{return localStorage.getItem(SND_KEY)!=="0"}catch(e){return true}}
+function sndCtx(){
+ if(!SND_AC){const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;try{SND_AC=new C()}catch(e){return null}}
+ if(SND_AC.state==="suspended"){try{SND_AC.resume()}catch(e){}}
+ return SND_AC;
+}
+function tapSound(kind){
+ if(!sndOn())return;
+ const ac=sndCtx();if(!ac)return;
+ let quiet=1;
+ try{const m=nowMinutesWAT();quiet=(m>=1320||m<420)?0.45:1}catch(e){}
+ const t=ac.currentTime+0.001;
+ const hi=(kind==="done"),f0=hi?900:560,f1=hi?1240:400;
+ const o=ac.createOscillator(),g=ac.createGain();
+ o.type="triangle";
+ o.frequency.setValueAtTime(f0,t);
+ o.frequency.exponentialRampToValueAtTime(f1,t+0.045);
+ g.gain.setValueAtTime(0.0001,t);
+ g.gain.exponentialRampToValueAtTime(0.055*quiet,t+0.006);
+ g.gain.exponentialRampToValueAtTime(0.0001,t+0.075);
+ o.connect(g);g.connect(ac.destination);
+ o.start(t);o.stop(t+0.095);
+}
+function soundLabel(){
+ const b=document.getElementById("bsound");if(!b)return;
+ b.textContent=sndOn()?"Sound on":"Sound off";
+ b.setAttribute("aria-pressed",sndOn()?"true":"false");
+}
+document.addEventListener("click",function(e){
+ const t=e.target;
+ if(!t||t.nodeType!==1)return;
+ const b=t.closest("button");
+ if(!b||b.disabled)return;
+ const done=!!(b.closest(".act-tick,.quick-done,.rd-done,.vblk")||b.matches(".act-tick,.quick-done,.rd-done"));
+ tapSound(done?"done":"tap");
+},true);
+(function soundWire(){
+ const b=document.getElementById("bsound");
+ if(b)b.onclick=()=>{
+  const on=sndOn();
+  try{localStorage.setItem(SND_KEY,on?"0":"1")}catch(e){}
+  soundLabel();
+  if(!on)tapSound("done");
+  try{toast(on?"Tap sounds off":"Tap sounds on",1600)}catch(e){}
+ };
+ soundLabel();
+})();
 actLoad();actRender();rdDotUpdate();refreshBacks();
 </script></body></html>
