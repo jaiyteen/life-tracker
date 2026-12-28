@@ -406,6 +406,11 @@ dialog{padding:20px;border-radius:16px;box-shadow:0 20px 48px #0002}
 :root[data-theme="dark"] .vblk.missed{box-shadow:inset 0 0 0 2px var(--rdv);background-image:none}
 
 /* v41: silent days, and filling a day in from History */
+.rp-list{margin:0 0 4px;padding-left:18px;font-size:13px;line-height:1.5}
+.rp-list li{margin:2px 0}
+.rp-add{display:flex;gap:8px;align-items:center;font-size:13px;margin:4px 0 8px;color:var(--mu)}
+.rp-add[hidden]{display:none}
+.rp-add input{width:18px;height:18px;accent-color:var(--ac)}
 .cal-cell.no-log small{font-style:italic;opacity:.62}
 .cal-cell.no-log b{opacity:.72}
 .fill-list{display:grid;gap:8px;max-height:52vh;overflow:auto;margin:4px 0 10px}
@@ -612,7 +617,7 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
 </script></head>
 <body data-sec="schedule"><canvas id="confettiCanvas"></canvas><button type="button" id="rdFab" class="rd-fab" aria-label="Open the reading challenge" hidden><svg viewBox="0 0 56 56" aria-hidden="true"><circle class="rd-ring-bg" cx="28" cy="28" r="25"/><circle class="rd-ring" id="rdRing" cx="28" cy="28" r="25" stroke-dasharray="157" stroke-dashoffset="157"/></svg><span id="rdFabGlyph" aria-hidden="true">▭</span><i class="rd-dot" id="rdDot" hidden aria-hidden="true"></i></button><div class="wrap">
 <div class="topbar"><header class="top">
- <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Life Tracker <span id="bv" class="sub" title="App version">v41</span></div>
+ <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Life Tracker <span id="bv" class="sub" title="App version">v42</span></div>
  <div class="top-actions">
   <span id="net" role="status" style="display:none">Offline</span>
   
@@ -849,6 +854,12 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
   <button type="button" class="pri" id="backupClose">Close</button>
  </div>
 </dialog>
+<dialog id="repairDialog" aria-labelledby="repairTitle">
+ <b id="repairTitle" style="font-size:16px">Repair</b>
+ <div class="sub" id="repairSub" style="margin:8px 0"></div>
+ <label class="rp-add" id="repairAddWrap"><input type="checkbox" id="repairAdd" checked> add the missing blocks</label>
+ <div class="btns"><button id="repairCancel">Cancel</button><button class="pri" id="repairGo">Repair now</button></div>
+</dialog>
 <dialog id="fillDialog" aria-labelledby="fillTitle">
  <b id="fillTitle" style="font-size:16px">Fill this day</b>
  <div class="sub" id="fillSub" style="margin:6px 0"></div>
@@ -988,18 +999,21 @@ function normalizeBlock(raw){
  let tag=toTag(src.tag!==undefined?src.tag:src.type);
  if(!tag&&tpl)tag=tpl.tag;
  if(!tag)tag=(cat==="buffer"?"buffer":"floor");
+ let _st=Math.round(start/30)*30,_en=Math.round(end/30)*30;
+ /* a short block (the 10-minute plan blocks) must not snap itself out of existence */
+ if(!(_en>_st)&&end>start){_st=start;_en=end}
  let status=["Done","Missed","Planned","Partly"].includes(src.status)?src.status:null;
  if(!status)status=(src.done===true||src.completed===true)?"Done":(src.missed===true?"Missed":"Planned");
  return {
   id:(typeof src.id==="string"&&src.id)?src.id:uid(),
-  day,start:Math.round(start/30)*30,end:Math.round(end/30)*30,title,cat,tag,status,
+  day,start:_st,end:_en,title,cat,tag,status,
   prop:!!(src.prop!==undefined?src.prop:src.proposed),
   notes:normNotes(src.notes!==undefined?src.notes:src.note),
   date:(typeof src.date==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(src.date))?src.date:undefined,
   mv:(typeof src.mv==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(src.mv))?src.mv:undefined,
   link:typeof src.link==="string"?src.link:undefined,
   actMins:(status==="Partly"&&isFinite(Number(src.actMins))&&Number(src.actMins)>0)
-   ?Math.min(Math.round(Number(src.actMins)),Math.round(end/30)*30-Math.round(start/30)*30):undefined
+   ?Math.min(Math.round(Number(src.actMins)),_en-_st):undefined
  };
 }
 function normalizeList(arr){
@@ -1230,7 +1244,21 @@ function occurrenceDates(mode,num,dayIdx,startMins){
 }
 function repairSchedule(quiet,fill){
  const beforeCats=blocks.map(b=>b.cat);
- const nb=normalizeList(blocks);
+ /* v42: whatever carries a tick survives the clean-up untouched */
+ const tickedBefore=blocks.filter(b=>b.status&&b.status!=="Planned")
+   .map(b=>({...b,notes:(b.notes||[]).map(n=>({...n}))}));
+ const tickedById=new Map(tickedBefore.map(b=>[b.id,b]));
+ let nb=normalizeList(blocks).map(b=>{
+  const t=tickedById.get(b.id);
+  if(!t)return b;
+  return {...b,start:t.start,end:t.end,title:t.title,cat:t.cat,tag:t.tag,
+    status:t.status,actMins:t.actMins,notes:(t.notes||[]).map(n=>({...n}))};
+ });
+ {
+  const seen=new Set(nb.map(b=>b.id));
+  const lostTicks=tickedBefore.filter(t=>!seen.has(t.id));
+  if(lostTicks.length)nb=nb.concat(lostTicks);
+ }
  let fixed=0;
  nb.forEach((b,i)=>{if(beforeCats[i]!==undefined&&beforeCats[i]!==b.cat)fixed++});
  blocks=nb;
@@ -1244,9 +1272,10 @@ function repairSchedule(quiet,fill){
   // (only ever upgrades Planned -> Done/Missed, never downgrades)
   if(snap&&d<=todayIdx()){
    have.forEach(b=>{
-    const m=snap.blocks.find(k=>k.start===b.start&&normText(k.title)===normText(b.title));
+    const m=snap.blocks.find(k=>k.id===b.id)||snap.blocks.find(k=>k.start===b.start&&normText(k.title)===normText(b.title));
     if(!m)return;
-    if(b.status==="Planned"&&(m.status==="Done"||m.status==="Missed")){b.status=m.status;recoveredTicks++}
+    if(b.status==="Planned"&&(m.status==="Done"||m.status==="Missed"||m.status==="Partly")){
+     b.status=m.status;if(m.status==="Partly"&&m.actMins)b.actMins=m.actMins;recoveredTicks++}
     if((!b.notes||!b.notes.length)&&Array.isArray(m.notes)&&m.notes.length){
      b.notes=m.notes.map(n=>({id:uid(),t:(n.t||n.text||""),at:Date.now(),done:!!n.done})).filter(n=>n.t);
     }
@@ -1257,15 +1286,17 @@ function repairSchedule(quiet,fill){
    if(snap){
     const m=snap.blocks.find(k=>k.start===x.start&&normText(k.title)===normText(x.title));
     if(m){
-     if(m.status==="Done"||m.status==="Missed"){b.status=m.status;recoveredTicks++}
+     if(m.status==="Done"||m.status==="Missed"||m.status==="Partly"){b.status=m.status;if(m.status==="Partly"&&m.actMins)b.actMins=m.actMins;recoveredTicks++}
      if(Array.isArray(m.notes))b.notes=m.notes.map(n=>({id:uid(),t:(n.t||n.text||""),at:Date.now(),done:!!n.done})).filter(n=>n.t);
     }
    }
    return b;
   };
   if(!have.length){blocks=blocks.concat(tplDay.map(mk));restored.push(FULLD[d]);continue}
-  if(fill&&have.length<tplDay.length){
-   const missing=tplDay.filter(x=>!have.some(b=>b.start===x.start));
+  if(fill){
+   /* v42: judge by what is actually missing, not by counting blocks */
+   const missing=tplDay.filter(x=>!have.some(b=>b.start===x.start&&normText(b.title)===normText(x.title))
+     &&!have.some(b=>b.start<x.end&&b.end>x.start));
    if(missing.length){blocks=blocks.concat(missing.map(mk));filled.push(FULLD[d]+" (+"+missing.length+")")}
   }
  }
@@ -1281,12 +1312,28 @@ function repairSchedule(quiet,fill){
  return {fixed:cf,restored,filled};
 }
 
+function repairPreview(){
+ const ref=refBlocks(),empty=[],short=[];let add=0,ticksKept=0,missingTotal=0;
+ for(let d=0;d<7;d++){
+  const tpl=ref.filter(x=>x.day===d),have=blocks.filter(b=>b.day===d);
+  ticksKept+=have.filter(b=>b.status&&b.status!=="Planned").length;
+  if(!have.length){if(tpl.length){empty.push(FULLD[d]);add+=tpl.length;missingTotal+=tpl.length}continue}
+  const missing=tpl.filter(x=>!have.some(b=>b.start===x.start&&normText(b.title)===normText(x.title))
+    &&!have.some(b=>b.start<x.end&&b.end>x.start));
+  if(missing.length){short.push({day:FULLD[d],n:missing.length,tot:tpl.length});add+=missing.length;missingTotal+=missing.length}
+ }
+ return {add,empty,short,ticksKept,missingTotal};
+}
 function doRepair(){
- const inc=incompleteDays();
- let fill=false;
- if(inc.length)fill=confirm("These days have fewer blocks than your template:\n\n"+inc.map(x=>FULLD[x.day]+" — "+x.have+" of "+x.tot+" blocks").join("\n")+"\n\nAdd the missing blocks back?");
- repairSchedule(false,fill);
- renderFixBar();
+ const p=repairPreview();
+ if(!p.add){toast("Nothing to repair \u2014 every day matches the template");renderFixBar();return}
+ const rows=[];
+ if(p.empty.length)rows.push(`<li><b>${esc(p.empty.join(", "))}</b> ${p.empty.length===1?"is":"are"} empty \u2014 the whole day comes back.</li>`);
+ if(p.short.length)rows.push(`<li>${p.short.map(s=>`<b>${esc(s.day)}</b> missing ${s.n} of ${s.tot}`).join(" \u00b7 ")}</li>`);
+ $("repairSub").innerHTML=`<ul class="rp-list">${rows.join("")}</ul>
+  <p class="sub" style="margin:6px 0 0"><b>${p.add}</b> block${p.add===1?"":"s"} would be added. Your ticks stay as they are: <b>${p.ticksKept}</b> kept, <b>0</b> at risk. Blocks you have ticked are never moved, renamed or removed, and nothing is added on top of them.</p>`;
+ $("repairAdd").checked=true;
+ $("repairDialog").showModal();
 }
 function renderFixBar(){
  const el=$("fixbar");if(!el)return;
@@ -2944,7 +2991,7 @@ function openFromLink(){
 if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js").catch(()=>{})}
 if(hasPush()&&Notification.permission=="granted"){$("bnot").textContent="🔔 On";$("btest").style.display=""}
 window.addEventListener("storage",e=>{if(e.key==KEY){blocks=load();render()}if(e.key==HIST_KEY){history=loadHistory();renderCalendar()}});
-window.APP_BUILD="v41";
+window.APP_BUILD="v42";
 
 // ---- in-app reminder: works with no connection at all ----
 /* Raises a real system notification with no network involved.
@@ -3238,6 +3285,18 @@ if($("btheme"))$("btheme").onclick=()=>{
 };
 setTheme(document.documentElement.getAttribute("data-theme")||"dark");
 if($("bTodayChange"))$("bTodayChange").onclick=()=>openDayChange(todayKeyWAT());
+$("repairCancel").onclick=()=>$("repairDialog").close();
+$("repairGo").onclick=()=>{
+ const p=repairPreview();
+ const fill=$("repairAdd").checked;
+ $("repairDialog").close();
+ const before=blocks.filter(b=>b.status&&b.status!=="Planned").length;
+ repairSchedule(false,fill);
+ const after=blocks.filter(b=>b.status&&b.status!=="Planned").length;
+ renderFixBar();
+ toast(after>=before?("\u{1F9E9} Repaired \u2014 "+after+" ticks kept, nothing removed")
+   :("\u{1F9E9} Repaired \u2014 check "+before+" \u2192 "+after+" ticks"),4200);
+};
 $("fillClose").onclick=()=>$("fillDialog").close();
 $("fillSave").onclick=saveFilledDay;
 $("fillClear").onclick=()=>{
