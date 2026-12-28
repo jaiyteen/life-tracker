@@ -566,7 +566,7 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
 </script></head>
 <body data-sec="schedule"><canvas id="confettiCanvas"></canvas><button type="button" id="rdFab" class="rd-fab" aria-label="Open the reading challenge" hidden><svg viewBox="0 0 56 56" aria-hidden="true"><circle class="rd-ring-bg" cx="28" cy="28" r="25"/><circle class="rd-ring" id="rdRing" cx="28" cy="28" r="25" stroke-dasharray="157" stroke-dashoffset="157"/></svg><span id="rdFabGlyph" aria-hidden="true">▭</span><i class="rd-dot" id="rdDot" hidden aria-hidden="true"></i></button><div class="wrap">
 <header class="top">
- <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Life Tracker <span id="bv" class="sub" title="App version">v29</span></div>
+ <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Life Tracker <span id="bv" class="sub" title="App version">v29a</span></div>
  <div class="top-actions">
   <span id="net" role="status" style="display:none">Offline</span>
   
@@ -2743,7 +2743,7 @@ function openFromLink(){
 if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js").catch(()=>{})}
 if(hasPush()&&Notification.permission=="granted"){$("bnot").textContent="🔔 On";$("btest").style.display=""}
 window.addEventListener("storage",e=>{if(e.key==KEY){blocks=load();render()}if(e.key==HIST_KEY){history=loadHistory();renderCalendar()}});
-window.APP_BUILD="v29";
+window.APP_BUILD="v29a";
 
 // ---- in-app reminder: works with no connection at all ----
 /* Raises a real system notification with no network involved.
@@ -3564,7 +3564,7 @@ const QUOTES={
 ]
 },
 "spiritual": {
-"src": "Dotun Arifalo · Get On Fire, Stay On Fire",
+"src": "Rev. Dotun Arifalo · Get On Fire, Stay On Fire",
 "lines": [
 "Your fire is your responsibility.",
 "Our spiritual walk was never designed to be cold, passive, or routine.",
@@ -3579,7 +3579,7 @@ const QUOTES={
 ]
 },
 "ministry": {
-"src": "Dotun Arifalo · Preaching the Gospel Effectively",
+"src": "Rev. Dotun Arifalo · Preaching the Gospel Effectively",
 "lines": [
 "The greatest gift you can give anyone is leading them on the path of salvation.",
 "We must sharpen our saws and get trained to be effective in the mission of Christ.",
@@ -3624,7 +3624,7 @@ function liveBlock(){
 }
 /* before the first block and after the last one: a quiet night line, plus what is coming */
 const NIGHT={
- src:"Dotun Arifalo \u00b7 Get On Fire, Stay On Fire",
+ src:"Rev. Dotun Arifalo \u00b7 Get On Fire, Stay On Fire",
  lines:[
   "Don't wait for tomorrow, next week, or a more convenient season.",
   "Morning \u2014 Alignment. Midday \u2014 Recalibration. Evening \u2014 Reflection."
