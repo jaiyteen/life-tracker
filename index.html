@@ -572,7 +572,7 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
 </script></head>
 <body data-sec="schedule"><canvas id="confettiCanvas"></canvas><button type="button" id="rdFab" class="rd-fab" aria-label="Open the reading challenge" hidden><svg viewBox="0 0 56 56" aria-hidden="true"><circle class="rd-ring-bg" cx="28" cy="28" r="25"/><circle class="rd-ring" id="rdRing" cx="28" cy="28" r="25" stroke-dasharray="157" stroke-dashoffset="157"/></svg><span id="rdFabGlyph" aria-hidden="true">▭</span><i class="rd-dot" id="rdDot" hidden aria-hidden="true"></i></button><div class="wrap">
 <header class="top">
- <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Life Tracker <span id="bv" class="sub" title="App version">v32</span></div>
+ <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Life Tracker <span id="bv" class="sub" title="App version">v33</span></div>
  <div class="top-actions">
   <span id="net" role="status" style="display:none">Offline</span>
   
@@ -684,7 +684,7 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
    <div class="set-row"><div><b>Reading challenge</b><div class="sub">The 2027 plan — open it without the floating button</div></div><button type="button" id="bopenrd">Open Reading</button></div>
    <div class="set-row"><div><b>History</b><div class="sub">Every day you have logged — calendar, streaks and the CSV export</div></div><button type="button" id="bopenhist">Open History</button></div>
  <div class="set-row"><div><b>Theme</b><div class="sub">Follows your clock — light 6:30 AM–7:00 PM</div></div><button type="button" id="btheme">Light theme</button></div>
- <div class="set-row"><div><b>Tap sounds</b><div class="sub">A short click when you press a button — quieter at night</div></div><button type="button" id="bsound">Sound on</button></div>
+ <div class="set-row"><div><b>Tap sounds</b><div class="sub">A short click when you press a button — quieter at night</div></div><span style="display:flex;gap:8px;flex:none"><button type="button" id="bsoundtest">Test</button><button type="button" id="bsound">Sound on</button></span></div>
   </div>
 
   <div class="set-group">
@@ -2754,7 +2754,7 @@ function openFromLink(){
 if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js").catch(()=>{})}
 if(hasPush()&&Notification.permission=="granted"){$("bnot").textContent="🔔 On";$("btest").style.display=""}
 window.addEventListener("storage",e=>{if(e.key==KEY){blocks=load();render()}if(e.key==HIST_KEY){history=loadHistory();renderCalendar()}});
-window.APP_BUILD="v32";
+window.APP_BUILD="v33";
 
 // ---- in-app reminder: works with no connection at all ----
 /* Raises a real system notification with no network involved.
@@ -3864,35 +3864,48 @@ function actRender(){
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("#pulseCheckin");if(b){e.preventDefault();try{openEvening()}catch(err){}}});
 
 /* ---------------------------- tap sounds ---------------------------- */
-var SND_KEY="wat-sound-v1",SND_AC=null;
+var SND_KEY="wat-sound-v1",SND_AC=null,SND_OK=false;
 function sndOn(){try{return localStorage.getItem(SND_KEY)!=="0"}catch(e){return true}}
 function sndCtx(){
  if(!SND_AC){const C=window.AudioContext||window.webkitAudioContext;if(!C)return null;try{SND_AC=new C()}catch(e){return null}}
  if(SND_AC.state==="suspended"){try{SND_AC.resume()}catch(e){}}
  return SND_AC;
 }
+/* a real click: a filtered noise transient plus a short pitched body */
 function tapSound(kind){
  if(!sndOn())return;
  const ac=sndCtx();if(!ac)return;
  let quiet=1;
- try{const m=nowMinutesWAT();quiet=(m>=1320||m<420)?0.45:1}catch(e){}
- const t=ac.currentTime+0.001;
- const hi=(kind==="done"),f0=hi?900:560,f1=hi?1240:400;
+ try{const m=nowMinutesWAT();quiet=(m>=1320||m<420)?0.5:1}catch(e){}
+ const hi=(kind==="done");
+ const t=ac.currentTime+0.002;
+ try{
+  const dur=0.07,rate=ac.sampleRate,n=Math.max(1,Math.floor(rate*dur));
+  const buf=ac.createBuffer(1,n,rate),d=buf.getChannelData(0);
+  for(let i=0;i<n;i++){const k=1-i/n;d[i]=(Math.random()*2-1)*k*k}
+  const src=ac.createBufferSource();src.buffer=buf;
+  const bp=ac.createBiquadFilter();bp.type="bandpass";bp.frequency.value=hi?2600:1700;bp.Q.value=1.2;
+  const ng=ac.createGain();ng.gain.setValueAtTime(0.9*quiet,t);ng.gain.exponentialRampToValueAtTime(0.0001,t+0.07);
+  src.connect(bp);bp.connect(ng);ng.connect(ac.destination);
+  src.start(t);src.stop(t+0.08);
+ }catch(e){}
  const o=ac.createOscillator(),g=ac.createGain();
- o.type="triangle";
- o.frequency.setValueAtTime(f0,t);
- o.frequency.exponentialRampToValueAtTime(f1,t+0.045);
+ o.type="sine";
+ o.frequency.setValueAtTime(hi?620:340,t);
+ o.frequency.exponentialRampToValueAtTime(hi?880:180,t+0.08);
  g.gain.setValueAtTime(0.0001,t);
- g.gain.exponentialRampToValueAtTime(0.055*quiet,t+0.006);
- g.gain.exponentialRampToValueAtTime(0.0001,t+0.075);
+ g.gain.exponentialRampToValueAtTime(0.22*quiet,t+0.008);
+ g.gain.exponentialRampToValueAtTime(0.0001,t+0.12);
  o.connect(g);g.connect(ac.destination);
- o.start(t);o.stop(t+0.095);
+ o.start(t);o.stop(t+0.14);
+ SND_OK=true;
 }
 function soundLabel(){
  const b=document.getElementById("bsound");if(!b)return;
  b.textContent=sndOn()?"Sound on":"Sound off";
  b.setAttribute("aria-pressed",sndOn()?"true":"false");
 }
+document.addEventListener("pointerdown",function(){try{sndCtx()}catch(e){}},{once:true,capture:true});
 document.addEventListener("click",function(e){
  const t=e.target;
  if(!t||t.nodeType!==1)return;
@@ -3902,6 +3915,15 @@ document.addEventListener("click",function(e){
  tapSound(done?"done":"tap");
 },true);
 (function soundWire(){
+ const tb=document.getElementById("bsoundtest");
+ if(tb)tb.onclick=()=>{
+  const ac=sndCtx();
+  tapSound("done");
+  setTimeout(()=>{try{
+   const st=ac?(ac.state||"unknown"):"unavailable";
+   toast(st==="running"?"Played. Still silent? Turn the phone's media volume up.":"Audio was asleep ("+st+") \u2014 tap Test again.",3400);
+  }catch(e){}},500);
+ };
  const b=document.getElementById("bsound");
  if(b)b.onclick=()=>{
   const on=sndOn();
