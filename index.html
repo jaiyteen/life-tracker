@@ -405,6 +405,23 @@ dialog{padding:20px;border-radius:16px;box-shadow:0 20px 48px #0002}
 :root[data-theme="dark"] .vblk.done{opacity:.52}
 :root[data-theme="dark"] .vblk.missed{box-shadow:inset 0 0 0 2px var(--rdv);background-image:none}
 
+/* v39: four-state tick — done / partly / missed */
+.qstate{display:none}
+@media(max-width:760px){
+ .qstate{display:flex;flex:none;align-self:stretch;border:1px solid var(--ln2);border-radius:10px;overflow:hidden;background:var(--sf)}
+}
+.qstate-b{flex:1 1 0;min-width:28px;min-height:44px;padding:0;border:0;border-radius:0;background:transparent;color:var(--mu);font-size:14px;font-weight:700;display:grid;place-items:center;line-height:1}
+.qstate-b+.qstate-b{border-left:1px solid var(--ln2)}
+.qstate-b.on{margin:5px 3px;border-radius:9px;background:var(--tint);color:var(--ac)}
+.qstate-b.on[data-part]{background:color-mix(in srgb,var(--rdv) 20%,transparent);color:var(--rdv)}
+.qstate-b.on[data-miss]{background:color-mix(in srgb,var(--rdv) 26%,transparent);color:var(--rdv)}
+.qstate-b:active{transform:scale(.94)}
+.vblk.part{box-shadow:inset 0 0 0 1px color-mix(in srgb,var(--rdv) 45%,transparent)}
+.pmins{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:3px 0 4px;padding-left:96px}
+.pmin{min-height:34px;padding:2px 11px;border-radius:999px;border:1px solid var(--ln2);background:var(--sf);color:var(--mu);font-size:12px;font-weight:650}
+.pmin.on{background:var(--ac);border-color:var(--ac);color:var(--on-ac)}
+.pml{font-size:11px;color:var(--mu)}
+@media(max-width:430px){.pmins{padding-left:74px}}
 /* the round "done" affordance */
 :root[data-theme="dark"] .quick-done{
  flex:0 0 auto;width:42px;min-width:42px;height:42px;min-height:42px;padding:0;align-self:center;
@@ -592,7 +609,7 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
 </script></head>
 <body data-sec="schedule"><canvas id="confettiCanvas"></canvas><button type="button" id="rdFab" class="rd-fab" aria-label="Open the reading challenge" hidden><svg viewBox="0 0 56 56" aria-hidden="true"><circle class="rd-ring-bg" cx="28" cy="28" r="25"/><circle class="rd-ring" id="rdRing" cx="28" cy="28" r="25" stroke-dasharray="157" stroke-dashoffset="157"/></svg><span id="rdFabGlyph" aria-hidden="true">▭</span><i class="rd-dot" id="rdDot" hidden aria-hidden="true"></i></button><div class="wrap">
 <div class="topbar"><header class="top">
- <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Life Tracker <span id="bv" class="sub" title="App version">v38</span></div>
+ <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Life Tracker <span id="bv" class="sub" title="App version">v39</span></div>
  <div class="top-actions">
   <span id="net" role="status" style="display:none">Offline</span>
   
@@ -961,7 +978,7 @@ function normalizeBlock(raw){
  let tag=toTag(src.tag!==undefined?src.tag:src.type);
  if(!tag&&tpl)tag=tpl.tag;
  if(!tag)tag=(cat==="buffer"?"buffer":"floor");
- let status=["Done","Missed","Planned"].includes(src.status)?src.status:null;
+ let status=["Done","Missed","Planned","Partly"].includes(src.status)?src.status:null;
  if(!status)status=(src.done===true||src.completed===true)?"Done":(src.missed===true?"Missed":"Planned");
  return {
   id:(typeof src.id==="string"&&src.id)?src.id:uid(),
@@ -970,7 +987,9 @@ function normalizeBlock(raw){
   notes:normNotes(src.notes!==undefined?src.notes:src.note),
   date:(typeof src.date==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(src.date))?src.date:undefined,
   mv:(typeof src.mv==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(src.mv))?src.mv:undefined,
-  link:typeof src.link==="string"?src.link:undefined
+  link:typeof src.link==="string"?src.link:undefined,
+  actMins:(status==="Partly"&&isFinite(Number(src.actMins))&&Number(src.actMins)>0)
+   ?Math.min(Math.round(Number(src.actMins)),Math.round(end/30)*30-Math.round(start/30)*30):undefined
  };
 }
 function normalizeList(arr){
@@ -1025,10 +1044,10 @@ function normalizeHistory(h){
    return block;
   }).filter(b=>isFinite(b.start)&&isFinite(b.end)&&b.start>=0&&b.end<=1440&&b.end>b.start);
   const counted=nb.filter(countsTowardProgress);
-  const done=counted.filter(b=>b.status==="Done").reduce((a,b)=>a+(b.end-b.start),0);
-  const missed=counted.filter(b=>b.status==="Missed").reduce((a,b)=>a+(b.end-b.start),0);
-  const planned=counted.reduce((a,b)=>a+(b.end-b.start),0);
-  const floors=CORE.filter(c=>counted.filter(b=>b.cat===c&&b.status==="Done").reduce((a,b)=>a+(b.end-b.start),0)>=30).length;
+  const done=counted.reduce((a,b)=>a+bActual(b),0);
+  const missed=counted.reduce((a,b)=>a+bAmber(b),0);
+  const planned=counted.reduce((a,b)=>a+bPlanned(b),0);
+  const floors=CORE.filter(c=>counted.filter(b=>b.cat===c).reduce((a,b)=>a+bActual(b),0)>=30).length;
   out[dk]=Object.assign({},e,{date:dk,dayName:FULLD[dayIdx],blocks:nb,doneMins:done,missedMins:missed,plannedMins:planned,floorsMet:floors});
  });
  return out;
@@ -1052,7 +1071,7 @@ document.addEventListener("click",e=>{
   return;
  }
  const vr=e.target.closest(".vrow");
- if(vr&&!e.target.closest(".vblk, [data-done]")){
+ if(vr&&!e.target.closest(".vblk, [data-done], [data-part], [data-miss], [data-pm], .qstate")){
   const gridEl=document.querySelector(".vgrid");
   const day=gridEl&&gridEl.dataset.d!==undefined?+gridEl.dataset.d:todayIdx();
   if(readOnlyScheduleDay(day))return;
@@ -1519,10 +1538,10 @@ function recordDateSnapshot(dk){
   id:b.id,day:b.day,title:b.title,cat:b.cat,tag:b.tag,status:b.status||"Planned",start:b.start,end:b.end,
   prop:b.prop,date:b.date,mv:b.mv,link:b.link,notes:(b.notes||[]).map(n=>({...n}))
  }));
- const doneMins=dayBlocks.filter(b=>b.status=="Done").reduce((s,b)=>s+(b.end-b.start),0);
- const missedMins=dayBlocks.filter(b=>b.status=="Missed").reduce((s,b)=>s+(b.end-b.start),0);
- const plannedMins=dayBlocks.reduce((s,b)=>s+(b.end-b.start),0);
- const floorsMet=CORE.filter(c=>dayBlocks.filter(b=>b.cat==c&&b.status=="Done").reduce((s,b)=>s+(b.end-b.start),0)>=30).length;
+ const doneMins=dayBlocks.reduce((s,b)=>s+bActual(b),0);
+ const missedMins=dayBlocks.reduce((s,b)=>s+bAmber(b),0);
+ const plannedMins=dayBlocks.reduce((s,b)=>s+bPlanned(b),0);
+ const floorsMet=CORE.filter(c=>dayBlocks.filter(b=>b.cat==c).reduce((s,b)=>s+bActual(b),0)>=30).length;
  history[dk]={date:dk,dayName:FULLD[dayIdx],updatedAt:now.toISOString(),doneMins,missedMins,plannedMins,floorsMet,blocks:dayBlocks};
  saveHistory();
 }
@@ -1574,7 +1593,7 @@ function computeStreak(){
   const dk=dateKeyFromDate(d);
   const snap=history[dk];
   const dayIdx=d.getDay();
-  const floors=snap?snap.floorsMet:CORE.filter(c=>shownBlocks().filter(b=>b.day==dayIdx&&b.cat==c&&b.status=="Done").reduce((s,b)=>s+(b.end-b.start),0)>=30).length;
+  const floors=snap?snap.floorsMet:CORE.filter(c=>shownBlocks().filter(b=>b.day==dayIdx&&b.cat==c).reduce((s,b)=>s+bActual(b),0)>=30).length;
   if(floors>=1)streak++;
   else if(i>0)break;
  }
@@ -1776,9 +1795,13 @@ function renderVerticalDay(d,S,E,nowM){
   const zHtml=activeZones.map(z=>`<div class="vzone">${esc(z.label)}</div>`).join("");
   const bHtml=starting.map(b=>{
    const c=CATS[b.cat]||CATS.buffer;
-   const stCls=`${c[3]?" k":""}${b.reviewAction?" reviewed":""}${b.status=="Done"?" done":b.status=="Missed"?" missed":""}${fCat&&fCat!=b.cat?" dim":""}${selId==b.id?" sel":""}`;
-   const mark=b.status=="Done"?"✓ ":b.status=="Missed"?"✕ ":"";
-   return`<div class="vblock-row"><button type="button" class="vblk${stCls}" data-id="${esc(b.id)}" style="--h:${c[1]};--s:${c[2]}%"><b>${mark}${b.tag==="anchor"?"★ ":""}${esc(b.title)}${(b.notes&&b.notes.filter(n=>!n.done).length)?`<span class="ntb v">📝 ${b.notes.filter(n=>!n.done).length}</span>`:""}</b><small>${fmt(b.start)}–${fmt(b.end)} · ${c[0]}${readOnly?" · "+historyStatus(b):b.prop?" · Proposed":""}${b.rescheduledTo?" · Moved to "+esc(b.rescheduledTo):""}</small></button>${b.status==="Done"||(reviewed?inReviewedWindow(date,b):readOnly)?"":`<button type="button" class="quick-done" data-done="${esc(b.id)}"${reviewed?' data-archive-date="'+date+'"':""} aria-label="Mark ${esc(b.title)} done">Done</button>`}</div>`;
+   const stCls=`${c[3]?" k":""}${b.reviewAction?" reviewed":""}${b.status=="Done"?" done":b.status=="Partly"?" part":b.status=="Missed"?" missed":""}${fCat&&fCat!=b.cat?" dim":""}${selId==b.id?" sel":""}`;
+   const mark=b.status=="Done"?"✓ ":b.status=="Partly"?"◐ ":b.status=="Missed"?"✕ ":"";
+   return`<div class="vblock-row"><button type="button" class="vblk${stCls}" data-id="${esc(b.id)}" style="--h:${c[1]};--s:${c[2]}%"><b>${mark}${b.tag==="anchor"?"★ ":""}${esc(b.title)}${(b.notes&&b.notes.filter(n=>!n.done).length)?`<span class="ntb v">📝 ${b.notes.filter(n=>!n.done).length}</span>`:""}</b><small>${fmt(b.start)}–${fmt(b.end)} · ${c[0]}${readOnly?" · "+historyStatus(b):b.prop?" · Proposed":""}${(b.status=="Done"||b.status=="Partly"||b.status=="Missed")?" · "+bActual(b)+" of "+bPlanned(b)+" min":""}${b.rescheduledTo?" · Moved to "+esc(b.rescheduledTo):""}</small></button>${(reviewed?inReviewedWindow(date,b):readOnly)?"":`<div class="qstate" role="group" aria-label="Mark ${esc(b.title)}">`+
+    `<button type="button" class="qstate-b${b.status==="Done"?" on":""}" data-done="${esc(b.id)}"${reviewed?' data-archive-date="'+date+'"':""} aria-label="Mark done" title="Done">✓</button>`+
+    `<button type="button" class="qstate-b${b.status==="Partly"?" on":""}" data-part="${esc(b.id)}"${reviewed?' data-archive-date="'+date+'"':""} aria-label="Partly done" title="Partly done">◐</button>`+
+    `<button type="button" class="qstate-b${b.status==="Missed"?" on":""}" data-miss="${esc(b.id)}"${reviewed?' data-archive-date="'+date+'"':""} aria-label="Mark missed" title="Missed">✕</button>`+
+    `</div>`}</div>${b.status==="Partly"&&!(reviewed?inReviewedWindow(date,b):readOnly)?`<div class="pmins">${pmChoices(bPlanned(b)).map(m=>`<button type="button" class="pmin${bActual(b)===m?" on":""}" data-pm="${esc(b.id)}" data-pmv="${m}"${reviewed?' data-archive-date="'+date+'"':""}>${m}</button>`).join("")}<span class="pml">min done</span></div>`:""}`;
   }).join("");
   out+=`<div class="vrow${m%60===0?" hr-mark":""}${isNow?" now-row":""}" data-slot="${idx}"><div class="vtime">${fmt(m)}</div><div class="vslots">${zHtml}${bHtml}</div></div>`;
  }
@@ -1806,15 +1829,16 @@ function render(){
  Object.keys(CATS).forEach(c=>{pl[c]=0;dn[c]=0});
  const progress=weeklyProgress();
  progress.forEach(b=>{
-  const minutes=b.end-b.start;
+  const minutes=bPlanned(b);
   pl[b.cat]+=minutes;
-  if(b.status==="Done"){
-   dn[b.cat]+=minutes;
-   floorDone[b.day][b.cat]=(floorDone[b.day][b.cat]||0)+minutes;
+  const act=bActual(b);
+  if(act>0){
+   dn[b.cat]+=act;
+   floorDone[b.day][b.cat]=(floorDone[b.day][b.cat]||0)+act;
   }
  });
  const tf=floorDone.reduce((count,day)=>count+CORE.filter(c=>day[c]>=30).length,0);
- const floors=scheduleWeek?Object.fromEntries(CORE.map(c=>[c,scheduleBlocks(qDay()).filter(b=>b.cat===c&&b.status==="Done"&&!b.reviewAction).reduce((sum,b)=>sum+b.end-b.start,0)])):floorDone[qDay()];
+ const floors=scheduleWeek?Object.fromEntries(CORE.map(c=>[c,scheduleBlocks(qDay()).filter(b=>b.cat===c&&!b.reviewAction).reduce((sum,b)=>sum+bActual(b),0)])):floorDone[qDay()];
  $("floors-title").textContent=(!scheduleWeek&&qDay()===td?"Today's":FULLD[qDay()]+"'s")+" floors";
  $("floorProgress").innerHTML=CORE.map(c=>{
   const done=floors[c]||0;
@@ -1823,7 +1847,7 @@ function render(){
  renderSummary();
  renderCalendar();
 
- $("cards").innerHTML=CORE.map(c=>{let p=0,q=0;const d=qDay();progress.forEach(b=>{if(b.day==d&&b.cat==c){p+=b.end-b.start;if(b.status=="Done")q+=b.end-b.start}});
+ $("cards").innerHTML=CORE.map(c=>{let p=0,q=0;const d=qDay();progress.forEach(b=>{if(b.day==d&&b.cat==c){p+=bPlanned(b);q+=bActual(b)}});
   return`<div class="card" style="--h:${CATS[c][1]}"><b>${CATS[c][0]}</b><small>Week: ${hrs(pl[c])} planned · ${hrs(dn[c])} done</small><small>${DAYS[d]}: ${q}m done of ${p}m planned</small></div>`}).join("")+
   `<div class="card" style="--h:215"><b>Weekly floors</b><small>${tf}/35 core floors done</small><small>Other: ${["ministry","class","church","buffer"].map(c=>CATS[c][0].split(" ")[0]+" "+hrs(pl[c])).join(" · ")}</small></div>`;
 
@@ -1853,8 +1877,8 @@ function render(){
  days.forEach(d=>{
   const vis=scheduleBlocks(d).filter(b=>b.end>S&&b.start<E).map(b=>({...b,start:Math.max(b.start,S),end:Math.min(b.end,E),os:b.start,oe:b.end}));
   const zh=ZONES.filter(z=>z.day==d&&z.end>S&&z.start<E).map(z=>{const a=Math.max(z.start,S),e2=Math.min(z.end,E);return`<div class="zone" style="left:${(a-S)/30*CW}px;width:${(e2-a)/30*CW}px" title="${z.label}">${z.label}</div>`}).join("");
-  const cls=b=>{const c=CATS[b.cat]||CATS.buffer;return{c,k:`${c[3]?" k":""}${b.reviewAction?" reviewed":""}${b.status=="Done"?" done":b.status=="Missed"?" missed":""}${fCat&&fCat!=b.cat?" dim":""}${selId==b.id?" sel":""}`}};
-  const caption=b=>b.reviewAction?b.reviewAction+" · ":b.actual?"Logged · ":b.status==="Done"?"✓ ":b.status==="Missed"?"✕ ":"";
+  const cls=b=>{const c=CATS[b.cat]||CATS.buffer;return{c,k:`${c[3]?" k":""}${b.reviewAction?" reviewed":""}${b.status=="Done"?" done":b.status=="Partly"?" part":b.status=="Missed"?" missed":""}${fCat&&fCat!=b.cat?" dim":""}${selId==b.id?" sel":""}`}};
+  const caption=b=>b.reviewAction?b.reviewAction+" · ":b.actual?"Logged · ":b.status==="Done"?"✓ ":b.status==="Partly"?"◐ ":b.status==="Missed"?"✕ ":"";
   let rowH,inner="";
   if(one){
    vis.sort((a,b)=>a.start-b.start||a.end-b.end);const lanes=[];
@@ -1955,18 +1979,18 @@ function downloadCSV(filename,rows){
  toast("Downloaded "+filename);
 }
 function exportWeekCSV(){
- const rows=[["Day","Start","End","Duration_Mins","Category","Tag","Status","Title","Notes"]];
+ const rows=[["Day","Start","End","Duration_Mins","Actual_Mins","Category","Tag","Status","Title","Notes"]];
  blocks.slice().sort((a,b)=>a.day-b.day||a.start-b.start).forEach(b=>{
-  rows.push([FULLD[b.day],fmt(b.start),fmt(b.end),b.end-b.start,(CATS[b.cat]||CATS.buffer)[0],b.tag,b.status||"Planned",b.title,(b.notes||[]).map(n=>(n.done?"[x] ":"[ ] ")+n.t).join(" | ")]);
+  rows.push([FULLD[b.day],fmt(b.start),fmt(b.end),bPlanned(b),bActual(b),(CATS[b.cat]||CATS.buffer)[0],b.tag,b.status||"Planned",b.title,(b.notes||[]).map(n=>(n.done?"[x] ":"[ ] ")+n.t).join(" | ")]);
  });
  downloadCSV(`weekly-schedule-${todayKeyWAT()}.csv`,rows);
 }
 function exportHistoryCSV(){
- const rows=[["Date","Day","Start","End","Duration_Mins","Category","Status","Title","Notes"]];
+ const rows=[["Date","Day","Start","End","Duration_Mins","Actual_Mins","Category","Status","Title","Notes"]];
  Object.keys(history).sort().forEach(dk=>{
   const snap=history[dk];
   (snap.blocks||[]).forEach(b=>{
-   rows.push([dk,snap.dayName||"",fmt(b.start),fmt(b.end),b.end-b.start,(CATS[b.cat]||CATS.buffer)[0],historyStatus(b),b.title,(b.notes||[]).map(n=>(n.done?"[x] ":"[ ] ")+(n.t||n.text||"")).join(" | ")]);
+   rows.push([dk,snap.dayName||"",fmt(b.start),fmt(b.end),bPlanned(b),bActual(b),(CATS[b.cat]||CATS.buffer)[0],historyStatus(b),b.title,(b.notes||[]).map(n=>(n.done?"[x] ":"[ ] ")+(n.t||n.text||"")).join(" | ")]);
   });
  });
  if(rows.length===1){
@@ -2324,7 +2348,34 @@ $("ioclose").onclick=()=>$("iod").close();$("bdx").onclick=()=>$("bd").close();$
 $("iocopy").onclick=async()=>{const t=$("iota");t.select();try{await navigator.clipboard.writeText(t.value);toast("Copied")}catch(e){try{document.execCommand("copy");toast("Copied")}catch(x){toast("Press Ctrl/Cmd+C to copy")}}};
 $("legend").onclick=e=>{const c=e.target.closest(".chip");if(!c)return;fCat=fCat===c.dataset.c?null:c.dataset.c;render();$("legend").querySelector('[data-c="'+c.dataset.c+'"]').focus({preventScroll:true})};
 $("cards").onclick=e=>{const q=e.target.closest("[data-q]");if(q)quickAdd(q.dataset.q)};
-$("grid").onclick=e=>{
+ $("grid").onclick=e=>{
+ const part=e.target.closest("[data-part]");
+ if(part){
+  const dt=part.dataset.archiveDate;
+  const b=dt?archiveBlock(dt,part.dataset.part):blocks.find(x=>x.id===part.dataset.part);
+  if(b){
+   if(b.status==="Partly"){setBlockStatus(b,"Planned",dt);toast("Back to planned")}
+   else{setBlockStatus(b,"Partly",dt);toast("Partly done ◐ — "+bActual(b)+" of "+bPlanned(b)+" min",2600)}
+  }
+  return;
+ }
+ const miss=e.target.closest("[data-miss]");
+ if(miss){
+  const dt=miss.dataset.archiveDate;
+  const b=dt?archiveBlock(dt,miss.dataset.miss):blocks.find(x=>x.id===miss.dataset.miss);
+  if(b){
+   if(b.status==="Missed"){setBlockStatus(b,"Planned",dt);toast("Back to planned")}
+   else{setBlockStatus(b,"Missed",dt);toast("Logged as missed ✕ — Signal for review, not a setback",3000)}
+  }
+  return;
+ }
+ const pm=e.target.closest("[data-pm]");
+ if(pm){
+  const dt=pm.dataset.archiveDate;
+  const b=dt?archiveBlock(dt,pm.dataset.pm):blocks.find(x=>x.id===pm.dataset.pm);
+  if(b){setBlockStatus(b,"Partly",dt,Number(pm.dataset.pmv));toast("Saved — "+bActual(b)+" of "+bPlanned(b)+" min",2200)}
+  return;
+ }
  const quick=e.target.closest("[data-done]");
  if(quick){
   const date=quick.dataset.archiveDate;
@@ -2364,10 +2415,47 @@ $("calb").addEventListener("click",e=>{
 });
 window.addEventListener("resize",()=>{clearTimeout(rz);rz=setTimeout(render,120)});
 let curId=null,delArm=false,detailDate=null;
-function statusBar(b){curId=b.id;return`<div class="bd-sec">Status</div><div class="seg">${["Planned","Done","Missed"].map(s=>`<button data-s="${s}" class="${b.status==s?"pri":""}">${s=="Done"?"✓ ":s=="Missed"?"✕ ":""}${s}</button>`).join("")}</div>`}
+function statusBar(b){
+ curId=b.id;
+ const opts=[["Planned",""],["Done","✓ "],["Partly","◐ "],["Missed","✕ "]];
+ return `<div class="bd-sec">Status</div><div class="seg">${opts.map(([s,mk])=>`<button data-s="${s}" class="${b.status===s?"pri":""}">${mk}${s}</button>`).join("")}</div>`
+  +(b.status==="Partly"?`<div class="bd-sec">How much did you actually do?</div><div class="seg pmins-bd">${pmChoices(bPlanned(b)).map(m=>`<button data-bm="${m}" class="${bActual(b)===m?"pri":""}">${m} min</button>`).join("")}</div>`:"");
+}
 let doneUndo=null,undoTimer;
-function setBlockStatus(b,status,date){
+/* ---- v39: actual minutes ---- */
+function bPlanned(b){return Math.max(0,b.end-b.start)}
+function bActual(b){
+ const p=bPlanned(b);
+ if(b.status==="Done")return p;
+ if(b.status==="Partly"){let a=Number(b.actMins);if(!isFinite(a))a=Math.round((p/2)/5)*5;return Math.max(0,Math.min(Math.round(a),p))}
+ return 0;
+}
+function bAmber(b){
+ const p=bPlanned(b);
+ if(b.status==="Missed")return p;
+ if(b.status==="Partly")return Math.max(0,p-bActual(b));
+ return 0;
+}
+function bPassed(b){
+ const td=todayIdx();
+ if(b.day<td)return true;
+ if(b.day>td)return false;
+ return b.end<=nowMinutesWAT();
+}
+function bUnused(b){return bPassed(b)?bAmber(b):0}
+function pmChoices(p){
+ const r=m=>Math.max(5,Math.min(p,Math.round(m/5)*5));
+ return Array.from(new Set([r(p/4),r(p/2),r(3*p/4),p])).sort((a,b)=>a-b);
+}
+function setBlockStatus(b,status,date,mins){
  if(doneUndo?.id===b.id)dismissDoneUndo();
+ if(status!=="Partly"){delete b.actMins}
+ else{
+  const p=bPlanned(b);
+  let a=Number(mins);
+  if(!isFinite(a))a=Math.round((p/2)/5)*5;
+  b.actMins=Math.max(0,Math.min(Math.round(a),p));
+ }
  if(date)return updateArchiveBlock(date,{...b,status});
  b.status=status;
  stampStatus(b.id);
@@ -2386,18 +2474,18 @@ function markDoneWithUndo(b,keyboard,date){
  launchConfetti();
  toast("Marked done ✓ — Nice work!",2500);
  dismissDoneUndo();
- doneUndo={id:b.id,previous,date,week:weekRange().start};
+ doneUndo={id:b.id,previous,date,week:weekRange().start,mins:b.actMins};
  $("doneUndo").hidden=false;
  if(keyboard)$("undoDone").focus({preventScroll:true});
  undoTimer=setTimeout(dismissDoneUndo,8000);
 }
 $("undoDone").onclick=()=>{
  if(!doneUndo)return;
- const {id,previous,date,week}=doneUndo;
+ const {id,previous,date,week,mins}=doneUndo;
  const b=date?archiveBlock(date,id):blocks.find(x=>x.id===id);
  dismissDoneUndo();
  if(!b||b.status!=="Done"||(!date&&week!==weekRange().start))return;
- if(!setBlockStatus(b,previous,date))return;
+ if(!setBlockStatus(b,previous,date,mins))return;
  const button=Array.from($("grid").querySelectorAll("[data-done]")).find(el=>el.dataset.done===id);
  button?.focus({preventScroll:true});
  toast("Done undone");
@@ -2407,10 +2495,17 @@ $("bdb").addEventListener("click",e=>{
  const b=detailBlock();if(!b)return;
  const status=s.dataset.s;
  if(!setBlockStatus(b,status,detailDate))return;
+ if(status==="Partly"){refreshDetail();toast("Partly done ◐ — pick the minutes, or half is used",3000);return}
  $("bd").close();
  if(status=="Done"){launchConfetti();toast("Marked done ✓ — Nice work!")}
  else if(status=="Missed"){toast("Logged as missed ✕ — Signal for review, not a setback")}
  else{toast("Back to planned")}
+});
+$("bdb").addEventListener("click",e=>{
+ const m=e.target.closest("[data-bm]");if(!m)return;
+ const b=detailBlock();if(!b)return;
+ setBlockStatus(b,"Partly",detailDate,Number(m.dataset.bm));
+ refreshDetail();
 });
 $("bde").onclick=()=>{const b=blocks.find(x=>x.id==curId);if(b){$("bd").close();openEdit(b)}};
 document.addEventListener("click",e=>{
@@ -2452,7 +2547,7 @@ function heatHtml(vis){
   h+=`<div class="ht-l">${esc(CATS[c][0])}</div>`;
   for(let d=0;d<7;d++){
    let p=0,q=0,ms=0;
-   vis.forEach(b=>{if(b.day==d&&b.cat===c){const x=b.end-b.start;p+=x;if(b.status==="Done")q+=x;else if(b.status==="Missed")ms+=x}});
+   vis.forEach(b=>{if(b.day==d&&b.cat===c){p+=bPlanned(b);q+=bActual(b);ms+=bUnused(b)}});
    if(!p){h+=`<div class="ht-c off" title="${esc(CATS[c][0])} \u00b7 ${FULLD[d]} \u00b7 nothing scheduled"></div>`;continue}
    const ratio=q/p,a=Math.round((22+ratio*78))+"%";
    const cls="ht-c "+(ratio>=0.999?"full":ratio>0?"part":"none")+(q===0&&ms?" missed":"");
@@ -2472,17 +2567,17 @@ function weeklyProgress(){
 function renderSummary(){
  const H2=m=>(+(m/60).toFixed(1))+"h";
  const vis=weeklyProgress();
- const agg=f=>{let p=0,d=0,m=0;vis.filter(f).forEach(b=>{const x=b.end-b.start;p+=x;if(b.status=="Done")d+=x;else if(b.status=="Missed")m+=x});return{p,d,m}};
+ const agg=f=>{let p=0,d=0,m=0;vis.filter(f).forEach(b=>{p+=bPlanned(b);d+=bActual(b);m+=bUnused(b)});return{p,d,m}};
  const bar=a=>`<div class="sb"><i class="g" style="width:${a.p?a.d/a.p*100:0}%"></i><i class="r" style="width:${a.p?a.m/a.p*100:0}%"></i></div>`;
  const row=(n,a)=>`<div class="wr"><div class="t"><span>${n}</span><small>${H2(a.d)} done · ${H2(a.m)} missed · ${H2(a.p)} planned</small></div>${bar(a)}</div>`;
- const T=agg(()=>true),nd=vis.filter(b=>b.status=="Done").length,nm=vis.filter(b=>b.status=="Missed").length,np=vis.length-nd-nm;
+ const T=agg(()=>true),nd=vis.filter(b=>b.status=="Done").length,nm=vis.filter(b=>b.status=="Missed").length,npart=vis.filter(b=>b.status=="Partly").length,np=vis.length-nd-nm-npart;
  let tot=0;const dn=[0,0,0,0,0,0,0];
  let g=`<div class="fg"><b></b>${DAYS.map(d=>`<b>${d}</b>`).join("")}`;
- CORE.forEach(c=>{g+=`<span class="fl">${CATS[c][0]}</span>`;for(let d=0;d<7;d++){let p=0,q=0,ms=0;vis.filter(b=>b.day==d&&b.cat==c).forEach(b=>{const x=b.end-b.start;p+=x;if(b.status=="Done")q+=x;else if(b.status=="Missed")ms+=x});const ok=q>=30;if(ok){tot++;dn[d]++}const k=ok?"ok":ms?"ms":p?"pl":"no";g+=`<span class="fc ${k}">${ok?"✓":ms?"✕":p?"○":"–"}</span>`}});
+ CORE.forEach(c=>{g+=`<span class="fl">${CATS[c][0]}</span>`;for(let d=0;d<7;d++){let p=0,q=0,ms=0;vis.filter(b=>b.day==d&&b.cat==c).forEach(b=>{p+=bPlanned(b);q+=bActual(b);ms+=bUnused(b)});const ok=q>=30;if(ok){tot++;dn[d]++}const k=ok?"ok":ms?"ms":p?"pl":"no";g+=`<span class="fc ${k}">${ok?"✓":ms?"✕":p?"○":"–"}</span>`}});
  g+=`<b class="fl">Floors met</b>`+dn.map(n=>`<b>${n}/5</b>`).join("")+`</div>`;
  const cats=Object.keys(CATS).map(k=>[CATS[k][0],agg(b=>b.cat==k)]).filter(x=>x[1].p).map(x=>row(x[0],x[1])).join("");
  const days=DAYS.map((n,d)=>row(FULLD[d],agg(b=>b.day==d))).join("");
- $("wkb").innerHTML=`<p class="wk-top"><b>${Math.round(T.p?T.d/T.p*100:0)}%</b> of planned hours done · ${nd} blocks done · ${nm} missed · ${np} still planned · core floors <b>${tot}/35</b></p><small class="sub">Green = done, amber = missed (signal), grey = still planned.</small>${heatHtml(vis)}<h4>Daily core floors (30+ min done)</h4>${g}<h4>By category</h4>${cats}<h4>By day</h4>${days}`;
+ $("wkb").innerHTML=`<p class="wk-top"><b>${Math.round(T.p?T.d/T.p*100:0)}%</b> of planned hours done · ${nd} blocks done${npart?` · ${npart} partly done`:""} · ${nm} missed · ${np} still planned · core floors <b>${tot}/35</b></p><small class="sub">Green = done, amber = missed (signal), grey = still planned.</small>${heatHtml(vis)}<h4>Daily core floors (30+ min done)</h4>${g}<h4>By category</h4>${cats}<h4>By day</h4>${days}`;
 }
 function avoidList(b){
  const t=b.title.toLowerCase(),c=b.cat,e=b.start<420;
@@ -2805,7 +2900,7 @@ function openFromLink(){
 if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js").catch(()=>{})}
 if(hasPush()&&Notification.permission=="granted"){$("bnot").textContent="🔔 On";$("btest").style.display=""}
 window.addEventListener("storage",e=>{if(e.key==KEY){blocks=load();render()}if(e.key==HIST_KEY){history=loadHistory();renderCalendar()}});
-window.APP_BUILD="v38";
+window.APP_BUILD="v39";
 
 // ---- in-app reminder: works with no connection at all ----
 /* Raises a real system notification with no network involved.
@@ -3298,9 +3393,10 @@ function renderWeeklyReview(){
    for(const b of blocks){
     if(b.date&&b.date!==k)continue;
     const mins=Math.max(0,b.end-b.start);
-    if(b.status==="Done")done+=mins;
-    else if(b.status==="Missed"){missed+=mins;missCat[b.cat]=(missCat[b.cat]||0)+mins}
-    if(b.status!=="Done"&&b.status!=="Missed")planned+=mins;
+    const amb=bUnused(b);
+    done+=bActual(b);
+    if(amb){missed+=amb;missCat[b.cat]=(missCat[b.cat]||0)+amb}
+    planned+=Math.max(0,mins-bActual(b)-amb);
    }
   }else if(history[k]){
    done+=Math.max(0,history[k].doneMins||0);missed+=Math.max(0,history[k].missedMins||0);
@@ -3962,7 +4058,7 @@ document.addEventListener("click",function(e){
  if(!t||t.nodeType!==1)return;
  const b=t.closest("button");
  if(!b||b.disabled)return;
- const done=!!(b.closest(".act-tick,.quick-done,.rd-done,.vblk")||b.matches(".act-tick,.quick-done,.rd-done"));
+ const done=!!(b.closest(".act-tick,.qstate-b,.rd-done,.vblk")||b.matches(".act-tick,.qstate-b,.rd-done"));
  tapSound(done?"done":"tap");
 },true);
 (function soundWire(){
