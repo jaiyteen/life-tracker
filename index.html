@@ -586,12 +586,13 @@ body[data-sec="schedule"] .nowpin.on{display:inline-flex}
 @media (max-width:400px){.sec-tabs button{font-size:11.5px;padding:8px 2px}}
 </style>
 <script>/* apply the saved theme before the first paint so there is no flash */
+try{if("scrollRestoration" in history)history.scrollRestoration="manual"}catch(e){}
 try{document.documentElement.setAttribute("data-theme",localStorage.getItem("wat-theme-v1")||"dark")}
 catch(e){document.documentElement.setAttribute("data-theme","dark")}
 </script></head>
 <body data-sec="schedule"><canvas id="confettiCanvas"></canvas><button type="button" id="rdFab" class="rd-fab" aria-label="Open the reading challenge" hidden><svg viewBox="0 0 56 56" aria-hidden="true"><circle class="rd-ring-bg" cx="28" cy="28" r="25"/><circle class="rd-ring" id="rdRing" cx="28" cy="28" r="25" stroke-dasharray="157" stroke-dashoffset="157"/></svg><span id="rdFabGlyph" aria-hidden="true">▭</span><i class="rd-dot" id="rdDot" hidden aria-hidden="true"></i></button><div class="wrap">
 <div class="topbar"><header class="top">
- <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Life Tracker <span id="bv" class="sub" title="App version">v37</span></div>
+ <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Life Tracker <span id="bv" class="sub" title="App version">v38</span></div>
  <div class="top-actions">
   <span id="net" role="status" style="display:none">Offline</span>
   
@@ -1693,19 +1694,25 @@ function autoScrollToNow(){
   const grid=$("grid");if(!grid)return;
   const row=grid.querySelector(".now-row");
   if(!row)return;
-  row.scrollIntoView({behavior:"auto",block:"center"});
+  const calm=matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const glide=calm?"auto":"smooth";
+  /* start from the top so the glide down to now is visible */
+  try{window.scrollTo({top:0,behavior:"auto"})}catch(e){}
+  row.scrollIntoView({behavior:glide,block:"center"});
+  /* only step in if the glide never landed (slow first paint) — never cut it short */
   let tries=0;
   const bar=document.querySelector(".topbar");
   const settle=()=>{
    try{
     const r=row.getBoundingClientRect();
     const top=bar?bar.getBoundingClientRect().bottom:0;
-    if((r.top<top+4||r.bottom>innerHeight-4)&&tries<4&&section==="schedule"){
-     tries++;row.scrollIntoView({behavior:"auto",block:"center"});setTimeout(settle,240);
+    if((r.top<top+4||r.bottom>innerHeight-4)&&tries<2&&section==="schedule"){
+     tries++;row.scrollIntoView({behavior:glide,block:"center"});
+     if(tries<2)setTimeout(settle,1200);
     }
    }catch(e){}
   };
-  setTimeout(settle,240);
+  setTimeout(settle,1300);
  }catch(e){}
 }
 function scrollToCurrentTime(){
@@ -2798,7 +2805,7 @@ function openFromLink(){
 if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js").catch(()=>{})}
 if(hasPush()&&Notification.permission=="granted"){$("bnot").textContent="🔔 On";$("btest").style.display=""}
 window.addEventListener("storage",e=>{if(e.key==KEY){blocks=load();render()}if(e.key==HIST_KEY){history=loadHistory();renderCalendar()}});
-window.APP_BUILD="v37";
+window.APP_BUILD="v38";
 
 // ---- in-app reminder: works with no connection at all ----
 /* Raises a real system notification with no network involved.
