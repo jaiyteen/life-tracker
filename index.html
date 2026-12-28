@@ -565,6 +565,15 @@ body[data-sec="act"] :is(.sec-sched,.sec-core,.sec-wk,.sec-cal,.sec-set,.sec-rea
 .rd-fab.done{color:var(--on-ac);background:var(--ac);border-color:var(--ac)}
 .rd-fab.done .rd-ring{stroke:var(--on-ac)}
 @media(max-width:640px){.rd-big{font-size:30px}.rd-row{padding:9px 0}.rd-fab{width:52px;height:52px;font-size:20px}}
+
+/* ================= v34: press in / press out on buttons ================= */
+@media (prefers-reduced-motion: no-preference){
+ button{transition:transform .17s cubic-bezier(.2,1.45,.4,1),filter .17s ease,background-color .15s ease,border-color .15s ease}
+ button:active{transform:scale(.95);filter:brightness(.96);transition-duration:.05s,05s}
+ .sec-tabs button:active,#rdFab:active{transform:none;filter:none}
+ button.vblk:active{transform:scale(.993);filter:brightness(.97)}
+ button:disabled:active{transform:none}
+}
 </style>
 <script>/* apply the saved theme before the first paint so there is no flash */
 try{document.documentElement.setAttribute("data-theme",localStorage.getItem("wat-theme-v1")||"dark")}
@@ -572,7 +581,7 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
 </script></head>
 <body data-sec="schedule"><canvas id="confettiCanvas"></canvas><button type="button" id="rdFab" class="rd-fab" aria-label="Open the reading challenge" hidden><svg viewBox="0 0 56 56" aria-hidden="true"><circle class="rd-ring-bg" cx="28" cy="28" r="25"/><circle class="rd-ring" id="rdRing" cx="28" cy="28" r="25" stroke-dasharray="157" stroke-dashoffset="157"/></svg><span id="rdFabGlyph" aria-hidden="true">▭</span><i class="rd-dot" id="rdDot" hidden aria-hidden="true"></i></button><div class="wrap">
 <header class="top">
- <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Life Tracker <span id="bv" class="sub" title="App version">v33</span></div>
+ <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Life Tracker <span id="bv" class="sub" title="App version">v34</span></div>
  <div class="top-actions">
   <span id="net" role="status" style="display:none">Offline</span>
   
@@ -2754,7 +2763,7 @@ function openFromLink(){
 if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js").catch(()=>{})}
 if(hasPush()&&Notification.permission=="granted"){$("bnot").textContent="🔔 On";$("btest").style.display=""}
 window.addEventListener("storage",e=>{if(e.key==KEY){blocks=load();render()}if(e.key==HIST_KEY){history=loadHistory();renderCalendar()}});
-window.APP_BUILD="v33";
+window.APP_BUILD="v34";
 
 // ---- in-app reminder: works with no connection at all ----
 /* Raises a real system notification with no network involved.
