@@ -277,6 +277,8 @@ h2{font-size:18px;line-height:1.25;letter-spacing:-.025em;margin:0}
 #pulseBanner{position:relative;display:block;background:var(--tint);border-color:var(--ln);padding-right:38px}
 #pulseBanner .pulse-x{position:absolute;right:12px;top:12px}
 #pulseText{display:grid;gap:7px;font-size:13px;line-height:1.5}
+.pulse-act{margin-top:2px;background:var(--ac);color:var(--on-ac);border:1px solid var(--ac);border-radius:999px;padding:6px 13px;font-size:12.5px;font-weight:700;letter-spacing:-.01em}
+.pulse-act:active{opacity:.85}
 .streak-pill{justify-self:start;background:var(--sf);border:1px solid var(--ln2);color:var(--mu)}
 .floor-progress{display:grid;gap:10px}
 .floor-progress div{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:13px}
@@ -570,7 +572,7 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
 </script></head>
 <body data-sec="schedule"><canvas id="confettiCanvas"></canvas><button type="button" id="rdFab" class="rd-fab" aria-label="Open the reading challenge" hidden><svg viewBox="0 0 56 56" aria-hidden="true"><circle class="rd-ring-bg" cx="28" cy="28" r="25"/><circle class="rd-ring" id="rdRing" cx="28" cy="28" r="25" stroke-dasharray="157" stroke-dashoffset="157"/></svg><span id="rdFabGlyph" aria-hidden="true">▭</span><i class="rd-dot" id="rdDot" hidden aria-hidden="true"></i></button><div class="wrap">
 <header class="top">
- <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Life Tracker <span id="bv" class="sub" title="App version">v30</span></div>
+ <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Life Tracker <span id="bv" class="sub" title="App version">v31</span></div>
  <div class="top-actions">
   <span id="net" role="status" style="display:none">Offline</span>
   
@@ -671,7 +673,7 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
    <h3>Schedule</h3>
    <div class="set-row"><div><b>Seasons</b><div class="sub">School term, break, exam season</div></div><button type="button" id="bseasons">Open</button></div>
    <div class="set-row"><div><b>Review check-ins</b><div class="sub">Add or remove the daily and Sunday review blocks</div></div><button type="button" id="bcheckin">Toggle</button></div>
-   <div class="set-row"><div><b>Evening check-in</b><div class="sub">Twenty seconds: what actually happened</div></div><button type="button" id="bevening">Open</button></div>
+   <div class="set-row"><div><b>Weekly review &amp; check-in</b><div class="sub">Twenty seconds: what actually happened — reopen it any time</div></div><button type="button" id="bevening">Open</button></div>
    <div class="set-row"><div><b>Refresh from saved data</b><div class="sub">Reload the week from this device</div></div><button type="button" id="bref" style="display:none">Refresh</button></div>
    <div class="set-row"><div><b>Reset to the default schedule</b><div class="sub">Throws the week away and starts from the built-in plan</div></div><button type="button" class="dng" id="brst" style="display:none">Reset</button></div>
   </div>
@@ -809,7 +811,7 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
  <h2 id="eveningTitle">Evening check-in</h2>
  <p class="sub" id="eveningSub">Twenty seconds. What actually happened?</p>
  <div id="eveningList"></div>
- <div class="btns"><button type="button" id="eveningClose">Done for now</button></div>
+ <div class="btns"><button type="button" id="eveningClose">Close &mdash; finish later</button></div>
 </dialog>
 <div id="toast" role="status"></div>
 <div id="doneUndo" hidden><span role="status">Block marked done</span><button type="button" id="undoDone">Undo</button></div>
@@ -1568,7 +1570,10 @@ function renderPulseBanner(){
   :next
   ?`<b>Up next (${fmt(next.start)} WAT):</b> ${esc(splitT2(next.title)[0])}`
   :`<b>${FULLD[td]} WAT:</b> Open / review window`;
- $("pulseText").innerHTML=`<span>${focusMsg}</span><span class="streak-pill">${streak} ${streak===1?"day":"days"} active</span>`;
+ let _cand=0;
+ try{_cand=eveningCandidates().length}catch(e){_cand=0}
+ const _ci=_cand?' <button type="button" class="pulse-act" id="pulseCheckin">'+(todayIdx()===0?"Weekly review":"Check in")+' \u00b7 '+_cand+'</button>':'';
+ $("pulseText").innerHTML=`<span>${focusMsg}${_ci}</span><span class="streak-pill">${streak} ${streak===1?"day":"days"} active</span>`;
 }
 
 function toast(m,ms){const t=$("toast");t.textContent=m;t.classList.add("on");clearTimeout(toast.h);toast.h=setTimeout(()=>t.classList.remove("on"),ms||2400)}
@@ -2748,7 +2753,7 @@ function openFromLink(){
 if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js").catch(()=>{})}
 if(hasPush()&&Notification.permission=="granted"){$("bnot").textContent="🔔 On";$("btest").style.display=""}
 window.addEventListener("storage",e=>{if(e.key==KEY){blocks=load();render()}if(e.key==HIST_KEY){history=loadHistory();renderCalendar()}});
-window.APP_BUILD="v30";
+window.APP_BUILD="v31";
 
 // ---- in-app reminder: works with no connection at all ----
 /* Raises a real system notification with no network involved.
@@ -3059,7 +3064,16 @@ if($("backupList"))$("backupList").onclick=e=>{
 };
 if($("bcheckin"))$("bcheckin").onclick=()=>{checkInsPresent()?removeCheckIns():addCheckIns()};
 if($("bevening"))$("bevening").onclick=openEvening;
-if($("eveningClose"))$("eveningClose").onclick=()=>$("eveningDialog").close();
+if($("eveningClose"))$("eveningClose").onclick=()=>{
+ $("eveningDialog").close();
+ try{
+  const left=eveningCandidates().length;
+  if(left>0&&left===EV_OPEN){
+   const dk=todayKeyWAT(),nk="wat-evening-nag-"+dk;
+   if(!localStorage.getItem(nk)){localStorage.setItem(nk,"1");localStorage.removeItem("wat-evening-"+dk);}
+  }
+ }catch(e){}
+};
 if($("eveningList"))$("eveningList").onclick=e=>{
  const b=e.target.closest("[data-ev]");if(!b)return;
  const blk=blocks.find(x=>x.id===b.dataset.ev);if(!blk)return;
@@ -3195,10 +3209,16 @@ function renderEvening(){
  }).join(""):'<p class="sub">Nothing left unanswered from today. Clean day.</p>';
  $("eveningSub").textContent=list.length?("Twenty seconds. "+list.length+" block"+(list.length===1?"":"s")+" still unanswered."):"Twenty seconds. Nothing outstanding.";
 }
+let EV_OPEN=0;
 function openEvening(){
  try{localStorage.setItem("wat-evening-"+todayKeyWAT(),"1")}catch(e){}
- renderEvening();$("eveningDialog").showModal();
-}
+ try{EV_OPEN=eveningCandidates().length}catch(e){EV_OPEN=0}
+ const sunday=todayIdx()===0;
+ const t=$("eveningTitle"),sub=$("eveningSub");
+ if(t)t.textContent=sunday?"Weekly review":"Evening check-in";
+ try{renderEvening()}catch(e){}
+ $("eveningDialog").showModal();
+ }
 function maybeEvening(){
  if(nowMinutesWAT()<1230)return;
  try{if(localStorage.getItem("wat-evening-"+todayKeyWAT()))return}catch(e){}
@@ -3840,5 +3860,6 @@ function actRender(){
  if(oh)oh.onclick=()=>{setSection("cal");try{window.scrollTo(0,0)}catch(e){}};
 })();
 
+document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("#pulseCheckin");if(b){e.preventDefault();try{openEvening()}catch(err){}}});
 actLoad();actRender();rdDotUpdate();refreshBacks();
 </script></body></html>
