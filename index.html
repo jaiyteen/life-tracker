@@ -324,6 +324,9 @@ dialog{padding:20px;border-radius:16px;box-shadow:0 20px 48px #0002}
  *,*::before,*::after{scroll-behavior:auto!important;transition:none!important}
 }
 /* Reviewed days in Schedule */
+.peek-bar{display:none;align-items:center;justify-content:space-between;gap:8px;margin:0 0 2px;padding:7px 12px;border:1px solid color-mix(in srgb,var(--rdv) 55%,transparent);border-radius:10px;background:color-mix(in srgb,var(--rdv) 14%,transparent);font-size:13px;font-weight:600;color:var(--tx)}
+.peek-bar:not([hidden]){display:flex}
+.peek-bar button{flex:none;min-height:34px;padding:4px 10px;font-size:12px;font-weight:700;color:var(--tx);border-color:color-mix(in srgb,var(--rdv) 60%,transparent)}
 .reviewed-notice:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 18px;background:var(--tint);font-size:12px}
 .reviewed-notice button,.destination-button{font-size:12px;color:var(--ac)}
 .vblk.reviewed,.blk.reviewed{background:var(--tint);color:var(--mu);border-left-color:var(--mu)}
@@ -617,7 +620,7 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
 </script></head>
 <body data-sec="schedule"><canvas id="confettiCanvas"></canvas><button type="button" id="rdFab" class="rd-fab" aria-label="Open the reading challenge" hidden><svg viewBox="0 0 56 56" aria-hidden="true"><circle class="rd-ring-bg" cx="28" cy="28" r="25"/><circle class="rd-ring" id="rdRing" cx="28" cy="28" r="25" stroke-dasharray="157" stroke-dashoffset="157"/></svg><span id="rdFabGlyph" aria-hidden="true">▭</span><i class="rd-dot" id="rdDot" hidden aria-hidden="true"></i></button><div class="wrap">
 <div class="topbar"><header class="top">
- <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Life Tracker <span id="bv" class="sub" title="App version">v42</span></div>
+ <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Life Tracker <span id="bv" class="sub" title="App version">v43</span></div>
  <div class="top-actions">
   <span id="net" role="status" style="display:none">Offline</span>
   
@@ -632,7 +635,8 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
  <button type="button" data-sec="week" aria-controls="week" aria-pressed="false">Week summary</button>
  <button type="button" data-sec="act" aria-controls="activities" aria-pressed="false">Activities</button>
  <button type="button" data-sec="set" aria-controls="settings" aria-pressed="false">Settings</button>
-</nav></div>
+</nav>
+<div class="peek-bar" id="peekBar" hidden><span id="peekText"></span><button type="button" id="peekExit">Leave preview</button></div></div>
 
 <main>
  <div class="pulse-banner fix-banner" id="fixbar" style="display:none"></div>
@@ -718,6 +722,7 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
   <div class="set-group">
    <h3>Schedule</h3>
    <div class="set-row"><div><b>Seasons</b><div class="sub">School term, break, exam season</div></div><button type="button" id="bseasons">Open</button></div>
+   <div class="set-row"><div><b>Preview seasons</b><div class="sub">Look through another week without switching to it</div></div><button type="button" id="bpeek">Preview</button></div>
    <div class="set-row"><div><b>Review check-ins</b><div class="sub">Add or remove the daily and Sunday review blocks</div></div><button type="button" id="bcheckin">Toggle</button></div>
    <div class="set-row"><div><b>Weekly review &amp; check-in</b><div class="sub">Twenty seconds: what actually happened — reopen it any time</div></div><button type="button" id="bevening">Open</button></div>
    <div class="set-row"><div><b>Refresh from saved data</b><div class="sub">Reload the week from this device</div></div><button type="button" id="bref" style="display:none">Refresh</button></div>
@@ -828,6 +833,12 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
    <button class="pri" type="submit" id="saveDayChange">Review overlaps</button>
   </div>
  </form>
+</dialog>
+<dialog id="peekDialog" aria-labelledby="peekTitle">
+ <h2 id="peekTitle">Preview seasons</h2>
+ <p class="sub">Look through a week without switching to it. Nothing is saved, nothing is ticked, and your own week is untouched.</p>
+ <div id="peekList" class="season-list"></div>
+ <div class="btns"><button type="button" class="pri" id="peekClose">Close</button></div>
 </dialog>
 <dialog id="seasonsDialog" aria-labelledby="seasonsTitle">
  <h2 id="seasonsTitle">Seasons</h2>
@@ -1094,6 +1105,7 @@ document.addEventListener("click",e=>{
   openEdit({title:"",cat:"skills",day:day,start:start,end:Math.min(1440,start+60),tag:"floor",status:"Planned",prop:false},true);
   return;
  }
+ if(PEEK.on)return;
  const vr=e.target.closest(".vrow");
  if(vr&&!e.target.closest(".vblk, [data-done]")){
   const gridEl=document.querySelector(".vgrid");
@@ -1157,9 +1169,31 @@ function weekRange(){
 }
 function occKey(dayIdx){return addDaysKey(weekRange().start,dayIdx)}   // this week's date for a weekday
 function movedAway(b){return !b.date&&b.mv&&b.mv===occKey(b.day)}       // this week's occurrence was moved
+/* v43: peek at another season without switching to it — read only */
+const PEEK={on:false,name:"",blocks:[]};
+function peekStart(name){
+ const S=loadSeasons();
+ if(!S[name]){toast("That season is gone");return}
+ if(name===activeSeason()){toast("You are already in "+name);return}
+ PEEK.on=true;PEEK.name=name;
+ PEEK.blocks=normalizeList((S[name].blocks||[]).map(b=>({...b,status:"Planned"})));
+ if($("peekDialog").open)$("peekDialog").close();
+ scheduleWeek=null;fDay=String(todayIdx());
+ setSection("schedule");
+ render();
+ toast("Previewing "+name+" \u2014 read only, nothing is saved",3600);
+}
+function peekEnd(){
+ if(!PEEK.on)return;
+ PEEK.on=false;PEEK.name="";PEEK.blocks=[];
+ render();
+ setTimeout(autoScrollToNow,90);
+ toast("Back to "+activeSeason());
+}
+function viewBlocks(){return PEEK.on?PEEK.blocks:blocks}
 function shownBlocks(){
  const w=weekRange();
- return blocks.filter(b=>{
+ return viewBlocks().filter(b=>{
   if(movedAway(b))return false;
   return !b.date||(b.date>=w.start&&b.date<=w.end);
  });
@@ -1855,7 +1889,7 @@ function renderVerticalDay(d,S,E,nowM){
    const c=CATS[b.cat]||CATS.buffer;
    const stCls=`${c[3]?" k":""}${b.reviewAction?" reviewed":""}${b.status=="Done"?" done":b.status=="Partly"?" part":b.status=="Missed"?" missed":""}${fCat&&fCat!=b.cat?" dim":""}${selId==b.id?" sel":""}`;
    const mark=b.status=="Done"?"✓ ":b.status=="Partly"?"◐ ":b.status=="Missed"?"✕ ":"";
-   return`<div class="vblock-row"><button type="button" class="vblk${stCls}" data-id="${esc(b.id)}" style="--h:${c[1]};--s:${c[2]}%"><b>${mark}${b.tag==="anchor"?"★ ":""}${esc(b.title)}${(b.notes&&b.notes.filter(n=>!n.done).length)?`<span class="ntb v">📝 ${b.notes.filter(n=>!n.done).length}</span>`:""}</b><small>${fmt(b.start)}–${fmt(b.end)} · ${c[0]}${readOnly?" · "+historyStatus(b):b.prop?" · Proposed":""}${(b.status=="Done"||b.status=="Partly"||b.status=="Missed")?" · "+bActual(b)+" of "+bPlanned(b)+" min":""}${b.rescheduledTo?" · Moved to "+esc(b.rescheduledTo):""}</small></button>${b.status==="Done"||(reviewed?inReviewedWindow(date,b):readOnly)?"":`<button type="button" class="quick-done" data-done="${esc(b.id)}"${reviewed?' data-archive-date="'+date+'"':""} aria-label="Mark ${esc(b.title)} done">Done</button>`}</div>`;
+   return`<div class="vblock-row"><button type="button" class="vblk${stCls}" data-id="${esc(b.id)}" style="--h:${c[1]};--s:${c[2]}%"><b>${mark}${b.tag==="anchor"?"★ ":""}${esc(b.title)}${(b.notes&&b.notes.filter(n=>!n.done).length)?`<span class="ntb v">📝 ${b.notes.filter(n=>!n.done).length}</span>`:""}</b><small>${fmt(b.start)}–${fmt(b.end)} · ${c[0]}${readOnly?" · "+historyStatus(b):b.prop?" · Proposed":""}${(b.status=="Done"||b.status=="Partly"||b.status=="Missed")?" · "+bActual(b)+" of "+bPlanned(b)+" min":""}${b.rescheduledTo?" · Moved to "+esc(b.rescheduledTo):""}</small></button>${PEEK.on?"":b.status==="Done"||(reviewed?inReviewedWindow(date,b):readOnly)?"":`<button type="button" class="quick-done" data-done="${esc(b.id)}"${reviewed?' data-archive-date="'+date+'"':""} aria-label="Mark ${esc(b.title)} done">Done</button>`}</div>`;
   }).join("");
   out+=`<div class="vrow${m%60===0?" hr-mark":""}${isNow?" now-row":""}" data-slot="${idx}"><div class="vtime">${fmt(m)}</div><div class="vslots">${zHtml}${bHtml}</div></div>`;
  }
@@ -1875,6 +1909,11 @@ function render(){
  try{if(typeof actRender==="function")actRender()}catch(e){}
  renderFixBar();
 
+ $("peekBar").hidden=!PEEK.on;
+ if(PEEK.on){
+ $("peekText").textContent="Previewing "+PEEK.name+" \u2014 read only, nothing saved";
+ $("peekExit").textContent="Back to "+activeSeason();
+}
  renderScheduleHeader(td);
  $("filterBtn").textContent=fCat?"Category: "+CATS[fCat][0]:"Category filter";
  $("legend").innerHTML=Object.keys(CATS).map(c=>`<button type="button" class="chip${fCat===c?" on":""}" aria-pressed="${fCat===c}" data-c="${c}" style="--h:${CATS[c][1]};--s:${CATS[c][2]}%"><i aria-hidden="true"></i>${CATS[c][0]}</button>`).join("");
@@ -2467,6 +2506,7 @@ $("iocopy").onclick=async()=>{const t=$("iota");t.select();try{await navigator.c
 $("legend").onclick=e=>{const c=e.target.closest(".chip");if(!c)return;fCat=fCat===c.dataset.c?null:c.dataset.c;render();$("legend").querySelector('[data-c="'+c.dataset.c+'"]').focus({preventScroll:true})};
 $("cards").onclick=e=>{const q=e.target.closest("[data-q]");if(q)quickAdd(q.dataset.q)};
  $("grid").onclick=e=>{
+ if(PEEK.on){const t=e.target.closest(".blk,.vblk,[data-done]");if(t){toast("Preview only \u2014 leave the preview to tick things",2600)}return}
  const quick=e.target.closest("[data-done]");
  if(quick){
   const date=quick.dataset.archiveDate;
@@ -2991,7 +3031,7 @@ function openFromLink(){
 if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js").catch(()=>{})}
 if(hasPush()&&Notification.permission=="granted"){$("bnot").textContent="🔔 On";$("btest").style.display=""}
 window.addEventListener("storage",e=>{if(e.key==KEY){blocks=load();render()}if(e.key==HIST_KEY){history=loadHistory();renderCalendar()}});
-window.APP_BUILD="v42";
+window.APP_BUILD="v43";
 
 // ---- in-app reminder: works with no connection at all ----
 /* Raises a real system notification with no network involved.
@@ -3200,7 +3240,7 @@ function seasonRowHtml(name,S){
  const warn=(name==="Break"&&cls)?`<div class="sub" style="color:#c0392b">This copy has school blocks in it \u2014 press Recreate Break</div>`:"";
  return `<div class="season-row"><div><b>${esc(name)}</b><div class="sub">${n} blocks \u00b7 ${clsTxt}${d?" \u00b7 saved "+d:""}</div>${warn}</div>
   <div class="season-acts">${on?`<span class="pill done">Active</span><button type="button" data-season-restore="${esc(name)}">Restore</button>`
-   :`<button type="button" data-season="${esc(name)}">Switch</button>
+   :`<button type="button" data-peek="${esc(name)}">Preview</button><button type="button" data-season="${esc(name)}">Switch</button>
   <button type="button" class="nt-x" data-season-del="${esc(name)}" aria-label="Delete ${esc(name)}">\u00d7</button>`}</div></div>`;
 }
 function renderSeasons(){
@@ -3209,6 +3249,17 @@ function renderSeasons(){
  $("seasonsError").textContent="";
 }
 function openSeasons(){ renderSeasons(); if(!$("seasonsDialog").open)$("seasonsDialog").showModal(); }
+function renderPeek(){
+ const S=loadSeasons(),names=Object.keys(S),cur=activeSeason();
+ $("peekList").innerHTML=names.length?names.map(n=>{
+  const bl=S[n].blocks||[],cls=bl.filter(b=>b.cat==="class").length;
+  const d=S[n].savedAt?new Date(S[n].savedAt).toLocaleDateString("en-GB",{day:"numeric",month:"short"}):"";
+  const on=n===cur;
+  return `<div class="season-row"><div><b>${esc(n)}</b><div class="sub">${bl.length} blocks \u00b7 ${cls?cls+" class blocks":"no classes"}${d?" \u00b7 saved "+d:""}</div></div>
+   <div class="season-acts">${on?`<span class="pill done">You are here</span>`:`<button type="button" data-peek="${esc(n)}">Preview</button>`}</div></div>`;
+ }).join(""):`<p class="sub">No seasons saved yet.</p>`;
+}
+function openPeek(){ renderPeek(); if(!$("peekDialog").open)$("peekDialog").showModal(); }
 function switchSeason(name){
  captureBackup("before season switch");
  const S=loadSeasons(); if(!S[name])return;
@@ -3285,6 +3336,13 @@ if($("btheme"))$("btheme").onclick=()=>{
 };
 setTheme(document.documentElement.getAttribute("data-theme")||"dark");
 if($("bTodayChange"))$("bTodayChange").onclick=()=>openDayChange(todayKeyWAT());
+$("bpeek").onclick=openPeek;
+$("peekClose").onclick=()=>$("peekDialog").close();
+$("peekExit").onclick=peekEnd;
+document.addEventListener("click",e=>{
+ const p=e.target.closest("[data-peek]");
+ if(p){e.preventDefault();peekStart(p.dataset.peek)}
+});
 $("repairCancel").onclick=()=>$("repairDialog").close();
 $("repairGo").onclick=()=>{
  const p=repairPreview();
