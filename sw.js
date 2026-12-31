@@ -1,5 +1,5 @@
 // Weekly Schedule service worker — offline app shell + push notifications
-const CACHE = "wat-shell-v38";
+const CACHE = "wat-shell-v39";
 const SHELL = ["/", "/index.html", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png"];
 
 self.addEventListener("install", (e) => {
@@ -29,16 +29,42 @@ self.addEventListener("fetch", (e) => {
 
   // Page loads: network first so updates arrive, cache as the offline fallback.
   if (req.mode === "navigate") {
+    // v47: open from the saved copy immediately, then refresh behind the scenes.
+    // A new build lands on the next open (and the page is told when one is waiting).
     e.respondWith(
-      fetch(req)
-        .then((r) => {
-          const copy = r.clone();
-          caches.open(CACHE).then((c) => c.put("/index.html", copy)).catch(() => {});
-          return r;
-        })
-        .catch(() =>
-          caches.match("/index.html").then((hit) => hit || caches.match("/") || Response.error())
-        )
+      (async () => {
+        const cache = await caches.open(CACHE);
+        const hit = await cache.match("/index.html");
+        const refresh = fetch(req)
+          .then((r) => {
+            if (!r || !r.ok) return null;
+            const copy = r.clone();
+            const build = (t) => {
+              const m = /APP_BUILD="([^"]+)"/.exec(t || "");
+              return m ? m[1] : "";
+            };
+            const text = r.clone().text();
+            const before = hit ? hit.clone().text() : Promise.resolve("");
+            text
+              .then((t) => before.then((b) => build(t) !== build(b)))
+              .then((changed) => {
+                if (!changed) return;
+                cache.put("/index.html", copy).catch(() => {});
+                return self.clients
+                  .matchAll({ type: "window" })
+                  .then((cs) => cs.forEach((c) => c.postMessage({ type: "shell-refreshed" })));
+              })
+              .catch(() => {});
+            return r;
+          })
+          .catch(() => null);
+        if (hit) {
+          e.waitUntil(refresh);
+          return hit;
+        }
+        const fresh = await refresh;
+        return fresh || (await cache.match("/")) || Response.error();
+      })()
     );
     return;
   }
