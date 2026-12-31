@@ -626,7 +626,7 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
 </script></head>
 <body data-sec="schedule"><canvas id="confettiCanvas"></canvas><button type="button" id="rdFab" class="rd-fab" aria-label="Open the reading challenge" hidden><svg viewBox="0 0 56 56" aria-hidden="true"><circle class="rd-ring-bg" cx="28" cy="28" r="25"/><circle class="rd-ring" id="rdRing" cx="28" cy="28" r="25" stroke-dasharray="157" stroke-dashoffset="157"/></svg><span id="rdFabGlyph" aria-hidden="true">▭</span><i class="rd-dot" id="rdDot" hidden aria-hidden="true"></i></button><div class="wrap">
 <div class="topbar"><header class="top">
- <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Schedule <span id="bv" class="sub" title="App version">v50</span></div>
+ <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Schedule <span id="bv" class="sub" title="App version">v51</span></div>
  <div class="top-actions">
   <span id="net" role="status" style="display:none">Offline</span>
   
@@ -816,8 +816,9 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
  <b id="iot" style="font-size:16px">JSON</b>
  <div class="sub" id="ioh" style="margin:6px 0"></div>
  <textarea id="iota" spellcheck="false"></textarea>
+ <input type="file" id="iofileinput" accept=".json,application/json,text/plain" style="display:none">
  <div class="err" id="ioerr"></div>
- <div class="btns"><button id="iocopy">Copy</button><button class="pri" id="ioapply">Apply import</button><button id="ioclose">Close</button></div>
+ <div class="btns"><button type="button" id="iochoose" style="display:none">Choose file</button><button type="button" id="iosave" style="display:none">Save file</button><button id="iocopy">Copy</button><button class="pri" id="ioapply">Apply import</button><button id="ioclose">Close</button></div>
 </dialog>
 <dialog id="bd" aria-labelledby="bdh">
  <div id="bdh" class="bd-top"></div>
@@ -2085,9 +2086,45 @@ function quickAdd(c){
 // io
 function openIO(mode){
  const ta=$("iota");$("ioerr").textContent="";
+ const bCh=$("iochoose"),bSv=$("iosave");
+ if(bCh)bCh.style.display=(mode==="imp")?"":"none";
+ if(bSv)bSv.style.display=(mode==="exp")?"":"none";
  if(mode=="exp"){$("iot").textContent="Export JSON";$("ioh").textContent="Copy this JSON backup or paste it into another browser/device via Import JSON.";ta.value=JSON.stringify({version:1,tz:"Africa/Lagos",blocks,history},null,1);ta.readOnly=true;$("ioapply").style.display="none";$("iocopy").style.display=""}
- else{$("iot").textContent="Import JSON";$("ioh").textContent="Paste exported JSON here — from this app or any older version. Blocks are matched by day, time and name, so nothing lands in the wrong box. This replaces the current blocks and merges history.";ta.value="";ta.readOnly=false;$("ioapply").style.display="";$("iocopy").style.display="none"}
+ else{$("iot").textContent="Import JSON";$("ioh").textContent="Tap Choose file and pick the export \u2014 that is the reliable route. Pasting works too, but big exports can get cut off. From this app or any older version. — from this app or any older version. Blocks are matched by day, time and name, so nothing lands in the wrong box. This replaces the current blocks and merges history.";ta.value="";ta.readOnly=false;$("ioapply").style.display="";$("iocopy").style.display="none"}
  $("iod").showModal();if(mode=="exp")ta.select();
+}
+/* v51: big exports do not survive the clipboard. Read the file instead. */
+function handleIOFile(){
+ const inp=$("iofileinput");if(!inp)return;
+ const f=inp.files&&inp.files[0];
+ if(!f)return;
+ const rd=new FileReader();
+ rd.onload=function(){
+  const ta=$("iota");ta.value=String(rd.result||"");
+  $("ioerr").textContent="";
+  try{const j=JSON.parse(ta.value);const n=Array.isArray(j)?j.length:(j&&j.blocks?j.blocks.length:0);
+   toast("Loaded "+f.name+" \u2014 "+n+" blocks. Tap Apply import.",3000);
+  }catch(e){$("ioerr").textContent="That file is not readable JSON \u2014 pick the file you exported."}
+ };
+ rd.onerror=function(){$("ioerr").textContent="Could not open that file."};
+ rd.readAsText(f);
+}
+function openIOFile(){
+ const inp=$("iofileinput");if(!inp)return;
+ inp.value="";
+ inp.click();
+}
+function saveIOFile(){
+ try{
+  const ta=$("iota");
+  const name="schedule-backup-"+todayKeyWAT()+".json";
+  const blob=new Blob([ta.value],{type:"application/json"});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement("a");a.href=url;a.download=name;
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(function(){URL.revokeObjectURL(url)},4000);
+  toast("Saved "+name,2600);
+ }catch(e){toast("Could not save the file \u2014 use Copy",2600)}
 }
 function doImport(){
  captureBackup("before import");
@@ -2102,7 +2139,12 @@ function doImport(){
   save();render();$("iod").close();
   const days=new Set(ok.map(b=>b.day)).size;
   toast("Imported "+ok.length+" blocks across "+days+" day"+(days===1?"":"s")+" — colours matched automatically");
- }catch(e){$("ioerr").textContent="Could not read that JSON. Paste a full export (an array of blocks) or an object containing a blocks array."}
+ }catch(e){
+  const t=$("iota").value.trim();
+  $("ioerr").textContent=(t&&t.charAt(0)==="{"&&t.charAt(t.length-1)!=="}")
+   ?"That text was cut off before the end \u2014 use Choose file instead of pasting."
+   :"Could not read that JSON. Pick the exported file with Choose file, or paste a full export.";
+ }
 }
 
 function startNewWeek(){
@@ -2554,6 +2596,9 @@ $("bref").onclick=()=>{blocks=load();render();toast("Refreshed from saved data")
 $("brst").onclick=()=>{const b=$("brst");if(!rst){rst=true;b.textContent="Click again to confirm reset";setTimeout(()=>{rst=false;b.textContent="Reset to Default Schedule"},3500)}else{rst=false;b.textContent="Reset to Default Schedule";blocks=seed();save();render();toast("Default schedule restored")}};
 $("fsave").onclick=()=>commit(false);$("fdup").onclick=()=>commit(true);$("fcan").onclick=()=>$("dlg").close();
 $("fdel").onclick=()=>{blocks=blocks.filter(b=>b.id!=edId);save();render();$("dlg").close();toast("Deleted")};
+$("iochoose").onclick=openIOFile;
+if($("iofileinput"))$("iofileinput").onchange=handleIOFile;
+$("iosave").onclick=saveIOFile;
 $("ioclose").onclick=()=>$("iod").close();$("bdx").onclick=()=>$("bd").close();$("bd").addEventListener("click",e=>{if(e.target.id=="bd")$("bd").close()});$("ioapply").onclick=doImport;
 $("iocopy").onclick=async()=>{const t=$("iota");t.select();try{await navigator.clipboard.writeText(t.value);toast("Copied")}catch(e){try{document.execCommand("copy");toast("Copied")}catch(x){toast("Press Ctrl/Cmd+C to copy")}}};
 $("legend").onclick=e=>{const c=e.target.closest(".chip");if(!c)return;fCat=fCat===c.dataset.c?null:c.dataset.c;render();$("legend").querySelector('[data-c="'+c.dataset.c+'"]').focus({preventScroll:true})};
@@ -3090,7 +3135,7 @@ function openFromLink(){
 if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js").catch(()=>{})}
 if(hasPush()&&Notification.permission=="granted"){$("bnot").textContent="🔔 On";$("btest").style.display=""}
 window.addEventListener("storage",e=>{if(e.key==KEY){blocks=load();render()}if(e.key==HIST_KEY){history=loadHistory();renderCalendar()}});
-window.APP_BUILD="v50";
+window.APP_BUILD="v51";
 /* v47: the chip is the version he checks on his phone - keep it tied to the build, never typed by hand */
 (function(){function st(){var e=document.getElementById("bv");if(e)e.textContent=window.APP_BUILD;}
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",st);else st();})();
