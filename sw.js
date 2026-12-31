@@ -1,5 +1,5 @@
 // Weekly Schedule service worker — offline app shell + push notifications
-const CACHE = "wat-shell-v39";
+const CACHE = "wat-shell-v40";
 const SHELL = ["/", "/index.html", "/manifest.webmanifest", "/icon-192.png", "/icon-512.png"];
 
 self.addEventListener("install", (e) => {
@@ -29,35 +29,36 @@ self.addEventListener("fetch", (e) => {
 
   // Page loads: network first so updates arrive, cache as the offline fallback.
   if (req.mode === "navigate") {
-    // v47: open from the saved copy immediately, then refresh behind the scenes.
-    // A new build lands on the next open (and the page is told when one is waiting).
+    // v40: serve the saved copy at once, refresh behind it - and keep the worker alive
+    // until the new copy is actually written. The old version returned before the write,
+    // so Android killed the worker mid-update and the page stayed stuck on the old build.
     e.respondWith(
       (async () => {
         const cache = await caches.open(CACHE);
         const hit = await cache.match("/index.html");
-        const refresh = fetch(req)
-          .then((r) => {
+        const refresh = (async () => {
+          try {
+            const r = await fetch(req, { cache: "no-cache" });
             if (!r || !r.ok) return null;
             const copy = r.clone();
+            const newText = await r.clone().text();
+            const oldText = hit ? await hit.clone().text() : "";
             const build = (t) => {
               const m = /APP_BUILD="([^"]+)"/.exec(t || "");
               return m ? m[1] : "";
             };
-            const text = r.clone().text();
-            const before = hit ? hit.clone().text() : Promise.resolve("");
-            text
-              .then((t) => before.then((b) => build(t) !== build(b)))
-              .then((changed) => {
-                if (!changed) return;
-                cache.put("/index.html", copy).catch(() => {});
-                return self.clients
-                  .matchAll({ type: "window" })
-                  .then((cs) => cs.forEach((c) => c.postMessage({ type: "shell-refreshed" })));
-              })
-              .catch(() => {});
+            if (build(newText) !== build(oldText)) {
+              await cache.put("/index.html", copy);
+              self.clients
+                .matchAll({ type: "window" })
+                .then((cs) => cs.forEach((c) => c.postMessage({ type: "shell-refreshed" })))
+                .catch(() => {});
+            }
             return r;
-          })
-          .catch(() => null);
+          } catch (x) {
+            return null;
+          }
+        })();
         if (hit) {
           e.waitUntil(refresh);
           return hit;
