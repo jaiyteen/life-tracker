@@ -626,7 +626,7 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
 </script></head>
 <body data-sec="schedule"><canvas id="confettiCanvas"></canvas><button type="button" id="rdFab" class="rd-fab" aria-label="Open the reading challenge" hidden><svg viewBox="0 0 56 56" aria-hidden="true"><circle class="rd-ring-bg" cx="28" cy="28" r="25"/><circle class="rd-ring" id="rdRing" cx="28" cy="28" r="25" stroke-dasharray="157" stroke-dashoffset="157"/></svg><span id="rdFabGlyph" aria-hidden="true">▭</span><i class="rd-dot" id="rdDot" hidden aria-hidden="true"></i></button><div class="wrap">
 <div class="topbar"><header class="top">
- <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Schedule <span id="bv" class="sub" title="App version">v49</span></div>
+ <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Schedule <span id="bv" class="sub" title="App version">v50</span></div>
  <div class="top-actions">
   <span id="net" role="status" style="display:none">Offline</span>
   
@@ -713,6 +713,7 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
   <div class="set-group">
    <h3>Notifications</h3>
    <div class="set-row" id="remRow" hidden><div><b>Reminders</b><div class="sub" id="remSub">A notification when a block starts</div></div><span style="display:flex;gap:8px;flex:none"><button type="button" id="bremtest" hidden>Test</button><button type="button" id="brem">Turn on</button></span></div>
+   <div class="set-row" id="remLeadRow" hidden><div><b>When</b><div class="sub">How early the reminder arrives</div></div><span class="seg" id="remLead" style="flex:none"><button type="button" data-lead="0">At start</button><button type="button" data-lead="5">5 min</button><button type="button" data-lead="10">10 min</button><button type="button" data-lead="30">30 min</button></span></div>
    <div id="pushRows">
     <p class="sub">Alarms are sent by the server every five minutes, so they arrive with the app closed. This device has to be subscribed to receive them.</p>
     <div class="set-row"><div><b>Subscribe this device</b><div class="sub">Allow alerts in this browser</div></div><button type="button" id="bnot">Notifications</button></div>
@@ -3089,7 +3090,7 @@ function openFromLink(){
 if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js").catch(()=>{})}
 if(hasPush()&&Notification.permission=="granted"){$("bnot").textContent="🔔 On";$("btest").style.display=""}
 window.addEventListener("storage",e=>{if(e.key==KEY){blocks=load();render()}if(e.key==HIST_KEY){history=loadHistory();renderCalendar()}});
-window.APP_BUILD="v49";
+window.APP_BUILD="v50";
 /* v47: the chip is the version he checks on his phone - keep it tied to the build, never typed by hand */
 (function(){function st(){var e=document.getElementById("bv");if(e)e.textContent=window.APP_BUILD;}
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",st);else st();})();
@@ -4390,9 +4391,22 @@ function remEpoch(key,mins){
  const t=Date.parse(key+"T00:00:00+01:00");
  return isNaN(t)?0:t+mins*60000;
 }
+var LEAD_KEY="wat-remind-lead-v1";
+function remLead(){
+ try{const v=parseInt(localStorage.getItem(LEAD_KEY),10);return [0,5,10,30].indexOf(v)>=0?v:0}catch(e){return 0}
+}
+function remLeadLabel(){
+ const on=remLead();
+ const wrap=document.getElementById("remLead");
+ if(!wrap)return;
+ Array.from(wrap.querySelectorAll("button")).forEach(b=>{
+  b.className=(parseInt(b.dataset.lead,10)===on)?"pri":"";
+ });
+}
 function reminderList(){
  const out=[];
  try{
+  const lead=remLead();
   const base=todayKeyWAT();
   for(let i=0;i<2;i++){
    const key=addDaysKey(base,i);
@@ -4401,8 +4415,14 @@ function reminderList(){
     if(!b||!b.title)return;
     if(b.date&&b.date!==key)return;
     if(!b.date&&Number(b.day)!==wd)return;
-    const t=remEpoch(key,Number(b.start)||0);
-    if(t&&t>Date.now()+30000)out.push({id:String(b.id),title:String(b.title).slice(0,90),start:t});
+    const at=remEpoch(key,Number(b.start)||0);
+    if(!at||at<=Date.now()+30000)return;
+    let start=at-lead*60000,eff=lead;
+    if(start<=Date.now()+45000){            /* the lead window already opened - warn now, honestly */
+     start=Date.now()+45000;
+     eff=Math.max(0,Math.round((at-start)/60000));
+    }
+    out.push({id:String(b.id),title:String(b.title).slice(0,90),start:start,at:at,lead:eff});
    });
   }
  }catch(e){}
@@ -4435,6 +4455,9 @@ function remLabel(){
    ?("A notification when a block starts \u2014 "+n+" queued")
    :"A notification when a block starts";
  }
+ const leadRow=document.getElementById("remLeadRow");
+ if(leadRow)leadRow.hidden=!hasNative();
+ remLeadLabel();
 }
 (function remindersWire(){
  function init(){
@@ -4450,6 +4473,14 @@ function remLabel(){
   };
   if(t)t.onclick=function(){
    try{window.Native.testReminder()}catch(e){}
+  };
+  const lead=document.getElementById("remLead");
+  if(lead)lead.onclick=function(e){
+   const b=e.target.closest("button[data-lead]");
+   if(!b)return;
+   try{localStorage.setItem(LEAD_KEY,String(parseInt(b.dataset.lead,10)||0))}catch(x){}
+   remLeadLabel();pushReminders();remLabel();
+   try{toast(parseInt(b.dataset.lead,10)?("Reminders "+b.dataset.lead+" minutes before"):"Reminders at the start time",1800)}catch(x){}
   };
  }
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init();
