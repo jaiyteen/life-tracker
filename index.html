@@ -626,7 +626,7 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
 </script></head>
 <body data-sec="schedule"><canvas id="confettiCanvas"></canvas><button type="button" id="rdFab" class="rd-fab" aria-label="Open the reading challenge" hidden><svg viewBox="0 0 56 56" aria-hidden="true"><circle class="rd-ring-bg" cx="28" cy="28" r="25"/><circle class="rd-ring" id="rdRing" cx="28" cy="28" r="25" stroke-dasharray="157" stroke-dashoffset="157"/></svg><span id="rdFabGlyph" aria-hidden="true">▭</span><i class="rd-dot" id="rdDot" hidden aria-hidden="true"></i></button><div class="wrap">
 <div class="topbar"><header class="top">
- <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Schedule <span id="bv" class="sub" title="App version">v51</span></div>
+ <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Schedule <span id="bv" class="sub" title="App version">v52</span></div>
  <div class="top-actions">
   <span id="net" role="status" style="display:none">Offline</span>
   
@@ -2089,7 +2089,14 @@ function openIO(mode){
  const bCh=$("iochoose"),bSv=$("iosave");
  if(bCh)bCh.style.display=(mode==="imp")?"":"none";
  if(bSv)bSv.style.display=(mode==="exp")?"":"none";
- if(mode=="exp"){$("iot").textContent="Export JSON";$("ioh").textContent="Copy this JSON backup or paste it into another browser/device via Import JSON.";ta.value=JSON.stringify({version:1,tz:"Africa/Lagos",blocks,history},null,1);ta.readOnly=true;$("ioapply").style.display="none";$("iocopy").style.display=""}
+ if(mode=="exp"){$("iot").textContent="Export JSON";$("ioh").textContent="Copy this JSON backup or paste it into another browser/device via Import JSON.";ta.value=JSON.stringify({version:2,tz:"Africa/Lagos",blocks,history,
+  seasons:loadSeasons(),activeSeason:activeSeason(),
+  activities:(typeof ACTS!=="undefined"?ACTS:[]),
+  reading:(typeof RD!=="undefined"?RD.ticks:{}),
+  prefs:{theme:(function(){try{return localStorage.getItem("wat-theme-v1")||""}catch(e){return""}})(),
+         sound:(function(){try{return localStorage.getItem("wat-sound-v1")||""}catch(e){return""}})(),
+         lead:(function(){try{return localStorage.getItem("wat-remind-lead-v1")||""}catch(e){return""}})()}
+ },null,1);ta.readOnly=true;$("ioapply").style.display="none";$("iocopy").style.display=""}
  else{$("iot").textContent="Import JSON";$("ioh").textContent="Tap Choose file and pick the export \u2014 that is the reliable route. Pasting works too, but big exports can get cut off. From this app or any older version. — from this app or any older version. Blocks are matched by day, time and name, so nothing lands in the wrong box. This replaces the current blocks and merges history.";ta.value="";ta.readOnly=false;$("ioapply").style.display="";$("iocopy").style.display="none"}
  $("iod").showModal();if(mode=="exp")ta.select();
 }
@@ -2126,6 +2133,13 @@ function saveIOFile(){
   toast("Saved "+name,2600);
  }catch(e){toast("Could not save the file \u2014 use Copy",2600)}
 }
+function openExportForTest(){
+ const ta=document.getElementById("iota");
+ const keep=ta.value, ro=ta.readOnly;
+ openIO("exp"); const out=ta.value;
+ ta.value=keep; ta.readOnly=ro;
+ return out;
+}
 function doImport(){
  captureBackup("before import");
  try{
@@ -2136,9 +2150,48 @@ function doImport(){
   if(!ok.length)throw 0;
   blocks=ok;
   if(parsed&&parsed.history&&typeof parsed.history==="object"){history=Object.assign({},history,normalizeHistory(parsed.history));saveHistory()}
+
+  /* v52: a whole-device restore, not just the week */
+  let where=activeSeason()||"Main";
+  try{
+   if(parsed&&parsed.seasons&&typeof parsed.seasons==="object"&&Object.keys(parsed.seasons).length){
+    saveSeasons(parsed.seasons);
+    if(parsed.activeSeason&&parsed.seasons[parsed.activeSeason])where=String(parsed.activeSeason);
+   }
+  }catch(e){}
+  /* the imported week belongs to a season, or the next switch would hide it */
+  try{
+   const S=loadSeasons();
+   S[where]={blocks:seasonSnapshot(),savedAt:Date.now()};
+   saveSeasons(S); setActiveSeason(where);
+  }catch(e){}
+  try{
+   if(parsed&&Array.isArray(parsed.activities)&&typeof ACTS!=="undefined"){
+    ACTS=parsed.activities.filter(x=>x&&typeof x.title==="string"&&x.title.trim()).map(x=>({
+     id:String(x.id||uid()),title:String(x.title).slice(0,120),
+     mins:(isFinite(x.mins)&&x.mins>0)?Math.round(x.mins):15,done:!!x.done,at:+x.at||Date.now()}));
+    actSave(); if(typeof actRender==="function")actRender();
+   }
+  }catch(e){}
+  try{
+   if(parsed&&parsed.reading&&typeof parsed.reading==="object"&&typeof RD!=="undefined"){
+    RD.ticks=parsed.reading; rdSave(); if(typeof rdRender==="function")rdRender();
+   }
+  }catch(e){}
+  try{
+   const pr=parsed&&parsed.prefs;
+   if(pr&&typeof pr==="object"){
+    if(pr.theme)localStorage.setItem("wat-theme-v1",pr.theme);
+    if(pr.sound!=="")localStorage.setItem("wat-sound-v1",pr.sound);
+    if(pr.lead)localStorage.setItem("wat-remind-lead-v1",pr.lead);
+    if(typeof soundLabel==="function")soundLabel();
+   }
+  }catch(e){}
+
   save();render();$("iod").close();
   const days=new Set(ok.map(b=>b.day)).size;
-  toast("Imported "+ok.length+" blocks across "+days+" day"+(days===1?"":"s")+" — colours matched automatically");
+  const extra=[parsed&&parsed.activities?"activities":"",parsed&&parsed.reading?"reading ticks":"",parsed&&parsed.seasons?"seasons":""].filter(Boolean);
+  toast("Imported "+ok.length+" blocks across "+days+" day"+(days===1?"":"s")+" into "+where+(extra.length?" — plus "+extra.join(", "):""),5200);
  }catch(e){
   const t=$("iota").value.trim();
   $("ioerr").textContent=(t&&t.charAt(0)==="{"&&t.charAt(t.length-1)!=="}")
@@ -3135,7 +3188,7 @@ function openFromLink(){
 if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js").catch(()=>{})}
 if(hasPush()&&Notification.permission=="granted"){$("bnot").textContent="🔔 On";$("btest").style.display=""}
 window.addEventListener("storage",e=>{if(e.key==KEY){blocks=load();render()}if(e.key==HIST_KEY){history=loadHistory();renderCalendar()}});
-window.APP_BUILD="v51";
+window.APP_BUILD="v52";
 /* v47: the chip is the version he checks on his phone - keep it tied to the build, never typed by hand */
 (function(){function st(){var e=document.getElementById("bv");if(e)e.textContent=window.APP_BUILD;}
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",st);else st();})();
