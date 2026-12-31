@@ -1681,6 +1681,7 @@ function recordDateSnapshot(dk){
 
 // Confetti Splash on Done
 function launchConfetti(){
+ try{playDoneSound()}catch(e){}
  const canvas=$("confettiCanvas");if(!canvas||matchMedia("(prefers-reduced-motion: reduce)").matches)return;
  const ctx=canvas.getContext("2d");
  canvas.width=window.innerWidth;canvas.height=window.innerHeight;
@@ -3083,7 +3084,7 @@ function openFromLink(){
 if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js").catch(()=>{})}
 if(hasPush()&&Notification.permission=="granted"){$("bnot").textContent="🔔 On";$("btest").style.display=""}
 window.addEventListener("storage",e=>{if(e.key==KEY){blocks=load();render()}if(e.key==HIST_KEY){history=loadHistory();renderCalendar()}});
-window.APP_BUILD="v45";
+window.APP_BUILD="v46";
 
 // ---- in-app reminder: works with no connection at all ----
 /* Raises a real system notification with no network involved.
@@ -3878,7 +3879,7 @@ function rdFabDragEnd(){
  $("rdToday").onclick=()=>{const t=rdTodayNum();if(!rdIn(t)){toast(t<1?"The challenge starts 1 Jan 2027":"The challenge finished on 29 Jun 2027",3200);return}rdPick(t)};
  $("rdTabs").onclick=e=>{const b=e.target.closest("[data-rdtab]");if(!b)return;const i=+b.dataset.rdtab;RD.tab=i;if(i<6){const cur=rdDate(RD.sel).getUTCMonth();if(cur!==i){const first=RD.data.days.find(v=>rdDate(v.d).getUTCMonth()===i);if(first)RD.sel=first.d}}rdRender()};
  $("rdView").onclick=e=>{const t=e.target.closest("button");if(!t)return;const q=t.dataset;
-  if(q.rd!==undefined){const d=+q.rd;if(RD.ticks[d])delete RD.ticks[d];else RD.ticks[d]=1;rdSave();rdRender()}
+  if(q.rd!==undefined){const d=+q.rd;const wasOn=!!RD.ticks[d];if(wasOn)delete RD.ticks[d];else RD.ticks[d]=1;if(!wasOn)try{playDoneSound()}catch(e){};rdSave();rdRender()}
   else if(q.rdday!==undefined){if(!t.disabled)rdPick(+q.rdday)}
   else if(q.rdw!==undefined){rdPick(RD.sel+ +q.rdw)}
   else if(q.rdall!==undefined){RD.all=!RD.all;rdRender()}};
@@ -4277,7 +4278,7 @@ function actRender(){
  if(list)list.addEventListener("click",e=>{
   const t=e.target.closest("[data-act-done],[data-act-del]");if(!t)return;
   const d=t.getAttribute("data-act-done"),x=t.getAttribute("data-act-del");
-  if(d){const a=ACTS.filter(v=>v.id===d)[0];if(a){a.done=!a.done;a.at=Date.now();actSave();actRender();toast(a.done?"Done \u2014 that time is used":"Back on the pending list",1900)}}
+  if(d){const a=ACTS.filter(v=>v.id===d)[0];if(a){a.done=!a.done;a.at=Date.now();actSave();actRender();if(a.done)try{playDoneSound()}catch(e){};toast(a.done?"Done \u2014 that time is used":"Back on the pending list",1900)}}
   else if(x){ACTS=ACTS.filter(v=>v.id!==x);actSave();actRender();toast("Removed",1600)}
  });
  const cl=document.getElementById("actClear");
@@ -4315,8 +4316,12 @@ function loadDoneSound(){
   ac.decodeAudioData(u8.buffer,b=>{DONE_BUF=b;DONE_LOADING=false},()=>{DONE_LOADING=false});
  }catch(e){DONE_LOADING=false}
 }
+var DONE_LAST=0;
 function playDoneSound(){
  const ac=sndCtx();if(!ac)return false;
+ const tnow=(typeof performance!=="undefined"&&performance.now)?performance.now():Date.now();
+ if(DONE_LAST&&tnow-DONE_LAST<150)return false;
+ DONE_LAST=tnow;
  if(!DONE_BUF){loadDoneSound();return false}
  try{
   let quiet=1;
@@ -4368,8 +4373,7 @@ document.addEventListener("click",function(e){
  if(!t||t.nodeType!==1)return;
  const b=t.closest("button");
  if(!b||b.disabled)return;
- const done=!!(b.closest(".act-tick,.quick-done,.rd-done,.vblk")||b.matches(".act-tick,.quick-done,.rd-done"));
- tapSound(done?"done":"tap");
+ tapSound("tap");
 },true);
 (function soundWire(){
  const tb=document.getElementById("bsoundtest");
