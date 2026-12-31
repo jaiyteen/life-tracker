@@ -43,7 +43,12 @@ button.dng{color:#d92d20}
 .season-list{display:flex;flex-direction:column;gap:8px;margin-top:10px}
 .season-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 11px;border:1px solid var(--ln2);border-radius:10px;background:var(--sf)}
 .season-row b{font-size:13.5px}
-.season-acts{display:flex;align-items:center;gap:6px}
+.season-acts{display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:flex-end}
+@media(max-width:560px){
+ .season-row{flex-direction:column;align-items:stretch;gap:8px}
+ .season-acts{justify-content:flex-start}
+ .season-acts button{padding:5px 9px;font-size:12px}
+}
 .season-acts button{padding:5px 10px;font-size:12px}
 .nt-x:hover{color:#d92d20}
 .nt-add{display:flex;gap:6px;align-items:stretch}
@@ -326,6 +331,7 @@ dialog{padding:20px;border-radius:16px;box-shadow:0 20px 48px #0002}
 /* Reviewed days in Schedule */
 .peek-bar{display:none;align-items:center;justify-content:space-between;gap:8px;margin:0 0 2px;padding:7px 12px;border:1px solid color-mix(in srgb,var(--rdv) 55%,transparent);border-radius:10px;background:color-mix(in srgb,var(--rdv) 14%,transparent);font-size:13px;font-weight:600;color:var(--tx)}
 .peek-bar:not([hidden]){display:flex}
+.draft-bar{border-color:color-mix(in srgb,var(--ac) 55%,transparent);background:color-mix(in srgb,var(--ac) 14%,transparent)}
 .peek-bar button{flex:none;min-height:34px;padding:4px 10px;font-size:12px;font-weight:700;color:var(--tx);border-color:color-mix(in srgb,var(--rdv) 60%,transparent)}
 .reviewed-notice:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 18px;background:var(--tint);font-size:12px}
 .reviewed-notice button,.destination-button{font-size:12px;color:var(--ac)}
@@ -620,7 +626,7 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
 </script></head>
 <body data-sec="schedule"><canvas id="confettiCanvas"></canvas><button type="button" id="rdFab" class="rd-fab" aria-label="Open the reading challenge" hidden><svg viewBox="0 0 56 56" aria-hidden="true"><circle class="rd-ring-bg" cx="28" cy="28" r="25"/><circle class="rd-ring" id="rdRing" cx="28" cy="28" r="25" stroke-dasharray="157" stroke-dashoffset="157"/></svg><span id="rdFabGlyph" aria-hidden="true">▭</span><i class="rd-dot" id="rdDot" hidden aria-hidden="true"></i></button><div class="wrap">
 <div class="topbar"><header class="top">
- <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Life Tracker <span id="bv" class="sub" title="App version">v43</span></div>
+ <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Life Tracker <span id="bv" class="sub" title="App version">v44</span></div>
  <div class="top-actions">
   <span id="net" role="status" style="display:none">Offline</span>
   
@@ -636,7 +642,8 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
  <button type="button" data-sec="act" aria-controls="activities" aria-pressed="false">Activities</button>
  <button type="button" data-sec="set" aria-controls="settings" aria-pressed="false">Settings</button>
 </nav>
-<div class="peek-bar" id="peekBar" hidden><span id="peekText"></span><button type="button" id="peekExit">Leave preview</button></div></div>
+<div class="peek-bar" id="peekBar" hidden><span id="peekText"></span><button type="button" id="peekExit">Leave preview</button></div>
+<div class="peek-bar draft-bar" id="draftBar" hidden><span id="draftText"></span><button type="button" id="draftExit">Leave draft</button></div></div>
 
 <main>
  <div class="pulse-banner fix-banner" id="fixbar" style="display:none"></div>
@@ -842,7 +849,7 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
 </dialog>
 <dialog id="seasonsDialog" aria-labelledby="seasonsTitle">
  <h2 id="seasonsTitle">Seasons</h2>
- <p class="sub">Whole weeks you can switch between — school term, break, exam season. History and notes are never touched.</p>
+ <p class="sub">Two weeks to switch between: <b>Main</b> and <b>Break</b>. Preview either, edit a draft of the one you are not in, and switch when you mean it. History and notes are never touched.</p>
  <div id="seasonsList" class="season-list"></div>
  <div class="fr" style="margin-top:14px">
   <label for="seasonName">Name it</label>
@@ -1171,6 +1178,39 @@ function occKey(dayIdx){return addDaysKey(weekRange().start,dayIdx)}   // this w
 function movedAway(b){return !b.date&&b.mv&&b.mv===occKey(b.day)}       // this week's occurrence was moved
 /* v43: peek at another season without switching to it — read only */
 const PEEK={on:false,name:"",blocks:[]};
+/* ---------- v44: draft mode — build a season you are not standing in ---------- */
+const DRAFT={on:false,name:""};
+function draftPersist(){
+ const S=loadSeasons();
+ if(!S[DRAFT.name])return;
+ S[DRAFT.name]={blocks:blocks.filter(b=>!b.date).map(b=>({day:b.day,start:b.start,end:b.end,title:b.title,
+   cat:b.cat,tag:b.tag,prop:!!b.prop,notes:(b.notes||[]).map(n=>({id:uid(),t:n.t,at:n.at||Date.now(),done:false}))})),
+  savedAt:Date.now()};
+ saveSeasons(S);
+}
+function draftStart(name){
+ const S=loadSeasons();
+ if(!S[name]){toast("That season is gone");return}
+ if(name===activeSeason()){toast("You are in "+name+" \u2014 just edit it");return}
+ captureBackup("before draft");
+ DRAFT.on=true;DRAFT.name=name;
+ blocks=normalizeList((S[name].blocks||[]).map(b=>({...b,status:"Planned"})));
+ if($("seasonsDialog").open)$("seasonsDialog").close();
+ if($("peekDialog").open)$("peekDialog").close();
+ scheduleWeek=null;fDay=String(todayIdx());
+ setSection("schedule");
+ render();
+ toast("Editing the "+name+" draft \u2014 your live week is untouched",4200);
+}
+function draftEnd(){
+ if(!DRAFT.on)return;
+ const name=DRAFT.name;
+ DRAFT.on=false;DRAFT.name="";
+ blocks=load();
+ render();renderSeasons();
+ setTimeout(autoScrollToNow,90);
+ toast("Left the "+name+" draft \u2014 saved",3400);
+}
 function peekStart(name){
  const S=loadSeasons();
  if(!S[name]){toast("That season is gone");return}
@@ -1547,6 +1587,7 @@ function seed(){
 }
 
 function save(){
+ if(DRAFT.on){ draftPersist(); return }   /* v44: edits go to the draft season, never the live week */
  persistBlocks();
  recordDateSnapshot(todayKeyWAT());
  syncSoon();
@@ -1623,6 +1664,7 @@ function loadHistory(){
 function saveHistory(){try{localStorage.setItem(HIST_KEY,JSON.stringify(history))}catch(e){}}
 function recordDateSnapshot(dk){
  if(history[dk]?.reviewed)return;
+ if(typeof DRAFT!=="undefined"&&DRAFT.on)return;   /* a draft is a plan, not a day that happened */
  const now=lagosNow();
  const dayIdx=new Date(dk+"T12:00:00").getDay();
  const dayBlocks=blocksOnDate(dk,dayIdx).map(b=>({
@@ -1889,7 +1931,7 @@ function renderVerticalDay(d,S,E,nowM){
    const c=CATS[b.cat]||CATS.buffer;
    const stCls=`${c[3]?" k":""}${b.reviewAction?" reviewed":""}${b.status=="Done"?" done":b.status=="Partly"?" part":b.status=="Missed"?" missed":""}${fCat&&fCat!=b.cat?" dim":""}${selId==b.id?" sel":""}`;
    const mark=b.status=="Done"?"✓ ":b.status=="Partly"?"◐ ":b.status=="Missed"?"✕ ":"";
-   return`<div class="vblock-row"><button type="button" class="vblk${stCls}" data-id="${esc(b.id)}" style="--h:${c[1]};--s:${c[2]}%"><b>${mark}${b.tag==="anchor"?"★ ":""}${esc(b.title)}${(b.notes&&b.notes.filter(n=>!n.done).length)?`<span class="ntb v">📝 ${b.notes.filter(n=>!n.done).length}</span>`:""}</b><small>${fmt(b.start)}–${fmt(b.end)} · ${c[0]}${readOnly?" · "+historyStatus(b):b.prop?" · Proposed":""}${(b.status=="Done"||b.status=="Partly"||b.status=="Missed")?" · "+bActual(b)+" of "+bPlanned(b)+" min":""}${b.rescheduledTo?" · Moved to "+esc(b.rescheduledTo):""}</small></button>${PEEK.on?"":b.status==="Done"||(reviewed?inReviewedWindow(date,b):readOnly)?"":`<button type="button" class="quick-done" data-done="${esc(b.id)}"${reviewed?' data-archive-date="'+date+'"':""} aria-label="Mark ${esc(b.title)} done">Done</button>`}</div>`;
+   return`<div class="vblock-row"><button type="button" class="vblk${stCls}" data-id="${esc(b.id)}" style="--h:${c[1]};--s:${c[2]}%"><b>${mark}${b.tag==="anchor"?"★ ":""}${esc(b.title)}${(b.notes&&b.notes.filter(n=>!n.done).length)?`<span class="ntb v">📝 ${b.notes.filter(n=>!n.done).length}</span>`:""}</b><small>${fmt(b.start)}–${fmt(b.end)} · ${c[0]}${readOnly?" · "+historyStatus(b):b.prop?" · Proposed":""}${(b.status=="Done"||b.status=="Partly"||b.status=="Missed")?" · "+bActual(b)+" of "+bPlanned(b)+" min":""}${b.rescheduledTo?" · Moved to "+esc(b.rescheduledTo):""}</small></button>${PEEK.on||DRAFT.on?"":b.status==="Done"||(reviewed?inReviewedWindow(date,b):readOnly)?"":`<button type="button" class="quick-done" data-done="${esc(b.id)}"${reviewed?' data-archive-date="'+date+'"':""} aria-label="Mark ${esc(b.title)} done">Done</button>`}</div>`;
   }).join("");
   out+=`<div class="vrow${m%60===0?" hr-mark":""}${isNow?" now-row":""}" data-slot="${idx}"><div class="vtime">${fmt(m)}</div><div class="vslots">${zHtml}${bHtml}</div></div>`;
  }
@@ -1910,6 +1952,11 @@ function render(){
  renderFixBar();
 
  $("peekBar").hidden=!PEEK.on;
+ $("draftBar").hidden=!DRAFT.on;
+ if(DRAFT.on){
+  $("draftText").textContent="Editing the "+DRAFT.name+" draft \u2014 not live";
+  $("draftExit").textContent="Leave draft";
+ }
  if(PEEK.on){
  $("peekText").textContent="Previewing "+PEEK.name+" \u2014 read only, nothing saved";
  $("peekExit").textContent="Back to "+activeSeason();
@@ -2506,6 +2553,11 @@ $("iocopy").onclick=async()=>{const t=$("iota");t.select();try{await navigator.c
 $("legend").onclick=e=>{const c=e.target.closest(".chip");if(!c)return;fCat=fCat===c.dataset.c?null:c.dataset.c;render();$("legend").querySelector('[data-c="'+c.dataset.c+'"]').focus({preventScroll:true})};
 $("cards").onclick=e=>{const q=e.target.closest("[data-q]");if(q)quickAdd(q.dataset.q)};
  $("grid").onclick=e=>{
+ if(DRAFT.on){
+  const bl=e.target.closest(".vblk,.blk");
+  if(bl){const b=scheduleBlock(bl);if(b){openEdit(b)}}
+  return;
+ }
  if(PEEK.on){const t=e.target.closest(".blk,.vblk,[data-done]");if(t){toast("Preview only \u2014 leave the preview to tick things",2600)}return}
  const quick=e.target.closest("[data-done]");
  if(quick){
@@ -3031,7 +3083,7 @@ function openFromLink(){
 if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js").catch(()=>{})}
 if(hasPush()&&Notification.permission=="granted"){$("bnot").textContent="🔔 On";$("btest").style.display=""}
 window.addEventListener("storage",e=>{if(e.key==KEY){blocks=load();render()}if(e.key==HIST_KEY){history=loadHistory();renderCalendar()}});
-window.APP_BUILD="v43";
+window.APP_BUILD="v44";
 
 // ---- in-app reminder: works with no connection at all ----
 /* Raises a real system notification with no network involved.
@@ -3224,11 +3276,17 @@ function seedBreak(){
 }
 function ensureSeasons(){
  const S=loadSeasons();
+ if(S["School term"]&&!S["Main"]){            /* v44: Jaiy calls it "Main" now */
+  S["Main"]=S["School term"];
+  delete S["School term"];
+  saveSeasons(S);
+  try{if(activeSeason()==="School term")setActiveSeason("Main")}catch(e){}
+ }
  if(!Object.keys(S).length&&blocks.length){
-  S["School term"]={blocks:seasonSnapshot(),savedAt:Date.now()};
+  S["Main"]={blocks:seasonSnapshot(),savedAt:Date.now()};
   S["Break"]={blocks:seedBreak(),savedAt:Date.now()};
   saveSeasons(S);
-  setActiveSeason("School term");
+  setActiveSeason("Main");
  }
 }
 function seasonRowHtml(name,S){
@@ -3238,10 +3296,14 @@ function seasonRowHtml(name,S){
  const on=name===activeSeason();
  const clsTxt=cls?`<b style="color:#c0392b">${cls} class blocks</b>`:`<span style="color:#1e7a45">no classes</span>`;
  const warn=(name==="Break"&&cls)?`<div class="sub" style="color:#c0392b">This copy has school blocks in it \u2014 press Recreate Break</div>`:"";
- return `<div class="season-row"><div><b>${esc(name)}</b><div class="sub">${n} blocks \u00b7 ${clsTxt}${d?" \u00b7 saved "+d:""}</div>${warn}</div>
-  <div class="season-acts">${on?`<span class="pill done">Active</span><button type="button" data-season-restore="${esc(name)}">Restore</button>`
-   :`<button type="button" data-peek="${esc(name)}">Preview</button><button type="button" data-season="${esc(name)}">Switch</button>
-  <button type="button" class="nt-x" data-season-del="${esc(name)}" aria-label="Delete ${esc(name)}">\u00d7</button>`}</div></div>`;
+ const editing=DRAFT.on&&DRAFT.name===name;
+ return `<div class="season-row"><div><b>${esc(name)}</b>${editing?' <span class="sub">(editing)</span>':""}<div class="sub">${n} blocks \u00b7 ${clsTxt}${d?" \u00b7 saved "+d:""}</div>${warn}</div>
+  <div class="season-acts">
+   ${on?`<span class="pill done">Active</span>`:`<button type="button" data-peek="${esc(name)}">Preview</button><button type="button" data-draft="${esc(name)}">Edit</button><button type="button" data-season="${esc(name)}">Switch</button>`}
+   <button type="button" data-season-copy="${esc(name)}">Copy</button>
+   <button type="button" data-season-rename="${esc(name)}">Rename</button>
+   ${on?"":`<button type="button" class="nt-x" data-season-del="${esc(name)}" aria-label="Delete ${esc(name)}">\u00d7</button>`}
+  </div></div>`;
 }
 function renderSeasons(){
  const S=loadSeasons(),names=Object.keys(S);
@@ -3341,8 +3403,40 @@ $("peekClose").onclick=()=>$("peekDialog").close();
 $("peekExit").onclick=peekEnd;
 document.addEventListener("click",e=>{
  const p=e.target.closest("[data-peek]");
- if(p){e.preventDefault();peekStart(p.dataset.peek)}
+ if(p){e.preventDefault();peekStart(p.dataset.peek);return}
+ const d=e.target.closest("[data-draft]");
+ if(d){e.preventDefault();draftStart(d.dataset.draft);return}
+ const cp=e.target.closest("[data-season-copy]");
+ if(cp){
+  e.preventDefault();
+  const from=cp.dataset.seasonCopy;
+  const name=(prompt("Copy \u201c"+from+"\u201d to a new season. Name it:",from+" copy")||"").trim();
+  if(!name)return;
+  const S=loadSeasons();
+  if(S[name]&&!confirm("Replace the saved \u201c"+name+"\u201d?"))return;
+  S[name]={blocks:(S[from]?.blocks||[]).map(b=>({...b,notes:(b.notes||[]).map(n=>({...n}))})),savedAt:Date.now()};
+  saveSeasons(S);renderSeasons();renderPeek();
+  toast("Copied to \u201c"+name+"\u201d \u2014 "+S[name].blocks.length+" blocks",3400);
+  return;
+ }
+ const rn=e.target.closest("[data-season-rename]");
+ if(rn){
+  e.preventDefault();
+  const from=rn.dataset.seasonRename;
+  const name=(prompt("Rename \u201c"+from+"\u201d to:",from)||"").trim();
+  if(!name||name===from)return;
+  const S=loadSeasons();
+  if(S[name]&&!confirm("A season called \u201c"+name+"\u201d already exists. Replace it?"))return;
+  S[name]=S[from];delete S[from];
+  saveSeasons(S);
+  if(activeSeason()===from)setActiveSeason(name);
+  if(DRAFT.on&&DRAFT.name===from)DRAFT.name=name;
+  renderSeasons();renderPeek();render();
+  toast("Renamed to \u201c"+name+"\u201d",2600);
+  return;
+ }
 });
+$("draftExit").onclick=draftEnd;
 $("repairCancel").onclick=()=>$("repairDialog").close();
 $("repairGo").onclick=()=>{
  const p=repairPreview();
@@ -3422,6 +3516,7 @@ const SNAPS_KEY="wat-snaps-v1", SNAP_MAX=8, SNAP_CEIL=2400000;
 function loadSnaps(){try{const o=JSON.parse(localStorage.getItem(SNAPS_KEY)||"{}");return o&&typeof o==="object"?o:{}}catch(e){return {}}}
 function saveSnaps(o){try{localStorage.setItem(SNAPS_KEY,JSON.stringify(o));return true}catch(e){return false}}
 function captureBackup(reason){
+ if(typeof DRAFT!=="undefined"&&DRAFT.on)return false;
  try{
   const S=loadSnaps(),dk=todayKeyWAT();
   if(S[dk]&&reason==="auto")return false;
