@@ -626,7 +626,7 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
 </script></head>
 <body data-sec="schedule"><canvas id="confettiCanvas"></canvas><button type="button" id="rdFab" class="rd-fab" aria-label="Open the reading challenge" hidden><svg viewBox="0 0 56 56" aria-hidden="true"><circle class="rd-ring-bg" cx="28" cy="28" r="25"/><circle class="rd-ring" id="rdRing" cx="28" cy="28" r="25" stroke-dasharray="157" stroke-dashoffset="157"/></svg><span id="rdFabGlyph" aria-hidden="true">▭</span><i class="rd-dot" id="rdDot" hidden aria-hidden="true"></i></button><div class="wrap">
 <div class="topbar"><header class="top">
- <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Schedule <span id="bv" class="sub" title="App version">v48</span></div>
+ <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Schedule <span id="bv" class="sub" title="App version">v49</span></div>
  <div class="top-actions">
   <span id="net" role="status" style="display:none">Offline</span>
   
@@ -712,10 +712,13 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
 
   <div class="set-group">
    <h3>Notifications</h3>
-   <p class="sub">Alarms are sent by the server every five minutes, so they arrive with the app closed. This device has to be subscribed to receive them.</p>
-   <div class="set-row"><div><b>Subscribe this device</b><div class="sub">Allow alerts in this browser</div></div><button type="button" id="bnot">Notifications</button></div>
-   <div class="set-row"><div><b>Test alarm</b><div class="sub">Sends one right now through the server — needs a connection</div></div><button type="button" id="btest" style="display:none">Test notification</button></div>
-   <div class="set-row"><div><b>Test offline alarm</b><div class="sub">Raised by the app itself, no connection at all — works while the app is open</div></div><button type="button" id="blocalTest">Test offline</button></div>
+   <div class="set-row" id="remRow" hidden><div><b>Reminders</b><div class="sub" id="remSub">A notification when a block starts</div></div><span style="display:flex;gap:8px;flex:none"><button type="button" id="bremtest" hidden>Test</button><button type="button" id="brem">Turn on</button></span></div>
+   <div id="pushRows">
+    <p class="sub">Alarms are sent by the server every five minutes, so they arrive with the app closed. This device has to be subscribed to receive them.</p>
+    <div class="set-row"><div><b>Subscribe this device</b><div class="sub">Allow alerts in this browser</div></div><button type="button" id="bnot">Notifications</button></div>
+    <div class="set-row"><div><b>Test alarm</b><div class="sub">Sends one right now through the server — needs a connection</div></div><button type="button" id="btest" style="display:none">Test notification</button></div>
+    <div class="set-row"><div><b>Test offline alarm</b><div class="sub">Raised by the app itself, no connection at all — works while the app is open</div></div><button type="button" id="blocalTest">Test offline</button></div>
+   </div>
   </div>
 
   <div class="set-group">
@@ -743,7 +746,6 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
    <div class="set-row"><div><b>History</b><div class="sub">Every day you have logged — calendar, streaks and the CSV export</div></div><button type="button" id="bopenhist">Open History</button></div>
  <div class="set-row"><div><b>Theme</b><div class="sub">Follows your clock — light 6:30 AM–7:00 PM</div></div><button type="button" id="btheme">Light theme</button></div>
  <div class="set-row"><div><b>Tap sounds</b><div class="sub">A short click when you press a button — quieter at night</div></div><span style="display:flex;gap:8px;flex:none"><button type="button" id="bsoundtest">Test</button><button type="button" id="bsound">Sound on</button></span></div>
-  <div class="set-row" id="remRow" hidden><div><b>Reminders</b><div class="sub" id="remSub">A notification when a block starts</div></div><span style="display:flex;gap:8px;flex:none"><button type="button" id="bremtest" hidden>Test</button><button type="button" id="brem">Turn on</button></span></div>
   </div>
 
   <div class="set-group">
@@ -3087,7 +3089,7 @@ function openFromLink(){
 if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js").catch(()=>{})}
 if(hasPush()&&Notification.permission=="granted"){$("bnot").textContent="🔔 On";$("btest").style.display=""}
 window.addEventListener("storage",e=>{if(e.key==KEY){blocks=load();render()}if(e.key==HIST_KEY){history=loadHistory();renderCalendar()}});
-window.APP_BUILD="v48";
+window.APP_BUILD="v49";
 /* v47: the chip is the version he checks on his phone - keep it tied to the build, never typed by hand */
 (function(){function st(){var e=document.getElementById("bv");if(e)e.textContent=window.APP_BUILD;}
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",st);else st();})();
@@ -4414,8 +4416,14 @@ function pushReminders(){
 function remLabel(){
  const row=document.getElementById("remRow");
  if(!row)return;
- if(!hasNative()){row.hidden=true;return}
+ const push=document.getElementById("pushRows");
+ if(!hasNative()){
+  row.hidden=true;
+  if(push)push.hidden=false;      /* a browser still needs the server to reach it */
+  return;
+ }
  row.hidden=false;
+ if(push)push.hidden=true;        /* in the app the phone reminds itself - no subscription */
  let on=false;
  try{on=!!window.Native.remindersOn()}catch(e){on=false}
  const b=document.getElementById("brem"),t=document.getElementById("bremtest"),sub=document.getElementById("remSub");
