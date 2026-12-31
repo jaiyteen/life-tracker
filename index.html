@@ -626,7 +626,7 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
 </script></head>
 <body data-sec="schedule"><canvas id="confettiCanvas"></canvas><button type="button" id="rdFab" class="rd-fab" aria-label="Open the reading challenge" hidden><svg viewBox="0 0 56 56" aria-hidden="true"><circle class="rd-ring-bg" cx="28" cy="28" r="25"/><circle class="rd-ring" id="rdRing" cx="28" cy="28" r="25" stroke-dasharray="157" stroke-dashoffset="157"/></svg><span id="rdFabGlyph" aria-hidden="true">▭</span><i class="rd-dot" id="rdDot" hidden aria-hidden="true"></i></button><div class="wrap">
 <div class="topbar"><header class="top">
- <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Schedule <span id="bv" class="sub" title="App version">v54</span></div>
+ <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Schedule <span id="bv" class="sub" title="App version">v55</span></div>
  <div class="top-actions">
   <span id="net" role="status" style="display:none">Offline</span>
   
@@ -3206,7 +3206,7 @@ function openFromLink(){
 if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js").catch(()=>{})}
 if(hasPush()&&Notification.permission=="granted"){$("bnot").textContent="🔔 On";$("btest").style.display=""}
 window.addEventListener("storage",e=>{if(e.key==KEY){blocks=load();render()}if(e.key==HIST_KEY){history=loadHistory();renderCalendar()}});
-window.APP_BUILD="v54";
+window.APP_BUILD="v55";
 /* v47: the chip is the version he checks on his phone - keep it tied to the build, never typed by hand */
 (function(){function st(){var e=document.getElementById("bv");if(e)e.textContent=window.APP_BUILD;}
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",st);else st();})();
@@ -4533,29 +4533,41 @@ function reminderList(){
     if(!b.date&&Number(b.day)!==wd)return;
     const at=remEpoch(key,Number(b.start)||0);
     if(!at||at<=Date.now()+30000)return;
-    let start=at-lead*60000,eff=lead;
-    /* v54: if the lead window already opened, arm for the REAL start with lead 0.
-       It used to arm "now + 45s", a new timestamp on every render, so opening the app
-       near a start time left a fresh alarm behind each time - hence repeats. */
-    if(start<=Date.now()+45000){start=at;eff=0}
-    const sig=String(b.id)+"@"+start;
+    /* v55: hand over the REAL start plus the lead, and let the phone work out the alarm time.
+       The web layer used to shift times itself on every render (and once as "now + 45s"),
+       which is what left extra alarms behind. One source of truth now: the block start. */
+    const sig=String(b.id)+"@"+at;
     if(seen[sig])return;
     seen[sig]=1;
-    out.push({id:String(b.id),title:String(b.title).slice(0,90),start:start,at:at,lead:eff});
+    out.push({id:String(b.id),title:String(b.title).slice(0,90),at:at,leadPref:lead,start:at,lead:0});
    });
   }
  }catch(e){}
- return out.sort((a,b)=>a.start-b.start).slice(0,60);
+ return out.sort((a,b)=>(a.at-a.leadPref*60000)-(b.at-b.leadPref*60000)).slice(0,60);
 }
 function hasNative(){return !!(window.Native&&window.Native.setReminders)}
 let lastRemPush="";
+/* v55: show what the phone actually has queued, so "did it arrive twice?" is answerable */
+function showQueue(){
+ if(!hasNative()||!window.Native.armedList)return;
+ try{
+  const arr=JSON.parse(window.Native.armedList()||"[]");
+  const sub=document.getElementById("remSub");
+  if(!sub)return;
+  if(!arr.length){sub.textContent="No alarms queued yet \u2014 open the app once with reminders on";return}
+  arr.sort(function(x,y){return x.when-y.when});
+  const t=new Date(arr[0].when).toLocaleTimeString("en-NG",{hour:"numeric",minute:"2-digit",timeZone:"Africa/Lagos"});
+  sub.textContent=arr.length+" queued \u00b7 next "+t+(arr[0].title?" \u2014 "+String(arr[0].title).slice(0,26):"");
+ }catch(e){}
+}
 function pushReminders(){
  if(!hasNative())return false;
  try{
   const json=JSON.stringify(reminderList());
-  if(json===lastRemPush)return true;      /* nothing moved - do not re-arm the alarms */
+  if(json===lastRemPush){showQueue();return true}   /* nothing moved - do not re-arm the alarms */
   window.Native.setReminders(json);
   lastRemPush=json;
+  showQueue();
   return true;
  }catch(e){return false}
 }
