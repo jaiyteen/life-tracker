@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <html lang="en"><head><meta charset="utf-8">
-<title>Weekly Schedule (WAT)</title>
+<title>Schedule</title>
 <meta name="claude:search" content="Interactive weekly planner in West Africa Time with 30-minute slots, daily core floors, week summary, calendar history, streaks, confetti, and CSV export.">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="manifest" href="/manifest.webmanifest"><meta name="theme-color" content="#f5f6f1" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#171c18" media="(prefers-color-scheme: dark)"><link rel="icon" href="/icon-192.png" sizes="192x192" type="image/png">
@@ -626,7 +626,7 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
 </script></head>
 <body data-sec="schedule"><canvas id="confettiCanvas"></canvas><button type="button" id="rdFab" class="rd-fab" aria-label="Open the reading challenge" hidden><svg viewBox="0 0 56 56" aria-hidden="true"><circle class="rd-ring-bg" cx="28" cy="28" r="25"/><circle class="rd-ring" id="rdRing" cx="28" cy="28" r="25" stroke-dasharray="157" stroke-dashoffset="157"/></svg><span id="rdFabGlyph" aria-hidden="true">▭</span><i class="rd-dot" id="rdDot" hidden aria-hidden="true"></i></button><div class="wrap">
 <div class="topbar"><header class="top">
- <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Life Tracker <span id="bv" class="sub" title="App version">v44</span></div>
+ <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Schedule <span id="bv" class="sub" title="App version">v47</span></div>
  <div class="top-actions">
   <span id="net" role="status" style="display:none">Offline</span>
   
@@ -728,7 +728,7 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
 
   <div class="set-group">
    <h3>Schedule</h3>
-   <div class="set-row"><div><b>Seasons</b><div class="sub">School term, break, exam season</div></div><button type="button" id="bseasons">Open</button></div>
+   <div class="set-row"><div><b>Seasons</b><div class="sub">Main and Break — preview, edit or switch</div></div><button type="button" id="bseasons">Open</button></div>
    <div class="set-row"><div><b>Preview seasons</b><div class="sub">Look through another week without switching to it</div></div><button type="button" id="bpeek">Preview</button></div>
    <div class="set-row"><div><b>Review check-ins</b><div class="sub">Add or remove the daily and Sunday review blocks</div></div><button type="button" id="bcheckin">Toggle</button></div>
    <div class="set-row"><div><b>Weekly review &amp; check-in</b><div class="sub">Twenty seconds: what actually happened — reopen it any time</div></div><button type="button" id="bevening">Open</button></div>
@@ -2679,7 +2679,7 @@ $("bdb").addEventListener("click",e=>{
  const b=detailBlock();if(!b)return;
  const status=s.dataset.s;
  if(!setBlockStatus(b,status,detailDate))return;
- if(status==="Partly"){refreshDetail();toast("Partly done ◐ — pick the minutes, or half is used",3000);return}
+ if(status==="Partly"){try{playDoneSound(0.55)}catch(e){}refreshDetail();toast("Partly done ◐ — pick the minutes, or half is used",3000);return}
  $("bd").close();
  if(status=="Done"){launchConfetti();toast("Marked done ✓ — Nice work!")}
  else if(status=="Missed"){toast("Logged as missed ✕ — Signal for review, not a setback")}
@@ -2689,6 +2689,7 @@ $("bdb").addEventListener("click",e=>{
  const m=e.target.closest("[data-bm]");if(!m)return;
  const b=detailBlock();if(!b)return;
  setBlockStatus(b,"Partly",detailDate,Number(m.dataset.bm));
+ try{playDoneSound(0.55)}catch(e){}
  refreshDetail();
 });
 $("bde").onclick=()=>{const b=blocks.find(x=>x.id==curId);if(b){$("bd").close();openEdit(b)}};
@@ -3084,7 +3085,10 @@ function openFromLink(){
 if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js").catch(()=>{})}
 if(hasPush()&&Notification.permission=="granted"){$("bnot").textContent="🔔 On";$("btest").style.display=""}
 window.addEventListener("storage",e=>{if(e.key==KEY){blocks=load();render()}if(e.key==HIST_KEY){history=loadHistory();renderCalendar()}});
-window.APP_BUILD="v46";
+window.APP_BUILD="v47";
+/* v47: the chip is the version he checks on his phone - keep it tied to the build, never typed by hand */
+(function(){function st(){var e=document.getElementById("bv");if(e)e.textContent=window.APP_BUILD;}
+ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",st);else st();})();
 
 // ---- in-app reminder: works with no connection at all ----
 /* Raises a real system notification with no network involved.
@@ -4317,7 +4321,7 @@ function loadDoneSound(){
  }catch(e){DONE_LOADING=false}
 }
 var DONE_LAST=0;
-function playDoneSound(){
+function playDoneSound(gain){
  const ac=sndCtx();if(!ac)return false;
  const tnow=(typeof performance!=="undefined"&&performance.now)?performance.now():Date.now();
  if(DONE_LAST&&tnow-DONE_LAST<150)return false;
@@ -4327,7 +4331,7 @@ function playDoneSound(){
   let quiet=1;
   try{const m=nowMinutesWAT();quiet=(m>=1320||m<420)?0.5:1}catch(e){}
   const src=ac.createBufferSource();src.buffer=DONE_BUF;
-  const g=ac.createGain();g.gain.value=0.9*quiet;
+  const g=ac.createGain();g.gain.value=(gain==null?0.9:gain)*quiet;
   src.connect(g);g.connect(ac.destination);src.start();
   return true;
  }catch(e){return false}
@@ -4375,6 +4379,17 @@ document.addEventListener("click",function(e){
  if(!b||b.disabled)return;
  tapSound("tap");
 },true);
+/* v47: the service worker serves the saved copy instantly and refreshes behind it.
+   When that background copy turns out to be a different build, say so once. */
+if("serviceWorker" in navigator&&navigator.serviceWorker){
+ try{
+  navigator.serviceWorker.addEventListener("message",function(e){
+   if(!e.data||e.data.type!=="shell-refreshed"||window.__shellNoticed)return;
+   window.__shellNoticed=1;
+   try{toast("New version downloaded — reload to use it",4200)}catch(x){}
+  });
+ }catch(e){}
+}
 (function soundWire(){
  const tb=document.getElementById("bsoundtest");
  if(tb)tb.onclick=()=>{
