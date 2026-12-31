@@ -626,7 +626,7 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
 </script></head>
 <body data-sec="schedule"><canvas id="confettiCanvas"></canvas><button type="button" id="rdFab" class="rd-fab" aria-label="Open the reading challenge" hidden><svg viewBox="0 0 56 56" aria-hidden="true"><circle class="rd-ring-bg" cx="28" cy="28" r="25"/><circle class="rd-ring" id="rdRing" cx="28" cy="28" r="25" stroke-dasharray="157" stroke-dashoffset="157"/></svg><span id="rdFabGlyph" aria-hidden="true">▭</span><i class="rd-dot" id="rdDot" hidden aria-hidden="true"></i></button><div class="wrap">
 <div class="topbar"><header class="top">
- <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Schedule <span id="bv" class="sub" title="App version">v55</span></div>
+ <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Schedule <span id="bv" class="sub" title="App version">v56</span></div>
  <div class="top-actions">
   <span id="net" role="status" style="display:none">Offline</span>
   
@@ -726,6 +726,7 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
    <h3>Data</h3>
    <p class="sub">Backups live in this browser on this device — not on the server, not in any cloud. Export is the only copy that survives losing the phone.</p>
    <div class="set-row"><div><b>Backups</b><div class="sub">Restore an earlier copy of the week</div></div><button type="button" id="bbak">Open</button></div>
+   <div class="set-row"><div><b>Diagnostics</b><div class="sub">If a reminder misbehaves \u2014 what this phone is really holding</div></div><button type="button" id="bdiag">Show</button></div>
    <div class="set-row"><div><b>Full backup</b><div class="sub">One file with everything \u2014 week, seasons, activities, reading. Import it in the app with Choose file.</div></div><button type="button" class="pri" id="bfull">Save file</button></div>
    <div class="set-row"><div><b>Export JSON</b><div class="sub">Open the export so you can copy it</div></div><button type="button" id="bexp">Export</button></div>
    <div class="set-row"><div><b>Import JSON</b><div class="sub">Load a file back in</div></div><button type="button" id="bimp">Import</button></div>
@@ -2091,6 +2092,7 @@ function openIO(mode){
  if(bCh)bCh.style.display=(mode==="imp")?"":"none";
  if(bSv)bSv.style.display=(mode==="exp")?"":"none";
  if(mode=="exp"){$("iot").textContent="Export JSON";$("ioh").textContent="Copy this JSON backup or paste it into another browser/device via Import JSON.";ta.value=fullBackupJSON();ta.readOnly=true;$("ioapply").style.display="none";$("iocopy").style.display=""}
+ else if(mode==="diag"){$("iot").textContent="Diagnostics";$("ioh").textContent="Copy this and send it to me \u2014 it says what this phone is really holding.";ta.value=buildDiag();ta.readOnly=true;$("ioapply").style.display="none";$("iocopy").style.display=""}
  else{$("iot").textContent="Import JSON";$("ioh").textContent="Tap Choose file and pick the export \u2014 that is the reliable route. Pasting works too, but big exports can get cut off. From this app or any older version. — from this app or any older version. Blocks are matched by day, time and name, so nothing lands in the wrong box. This replaces the current blocks and merges history.";ta.value="";ta.readOnly=false;$("ioapply").style.display="";$("iocopy").style.display="none"}
  $("iod").showModal();if(mode=="exp")ta.select();
 }
@@ -2126,6 +2128,51 @@ function saveIOFile(){
   setTimeout(function(){URL.revokeObjectURL(url)},4000);
   toast("Saved "+name,2600);
  }catch(e){toast("Could not save the file \u2014 use Copy",2600)}
+}
+function diagTime(ms){
+ try{return new Date(ms).toLocaleTimeString("en-NG",{hour:"numeric",minute:"2-digit",timeZone:"Africa/Lagos"})}catch(e){return String(ms)}
+}
+/* v56: one screen that answers "why did it arrive three times?" with facts from THIS phone. */
+function buildDiag(){
+ const L=[];
+ L.push("LIFE TRACKER DIAG  "+new Date().toISOString());
+ L.push("web build: "+(window.APP_BUILD||"?"));
+ let app="unknown";
+ try{
+  if(window.Native&&window.Native.appVersion)app=String(window.Native.appVersion());
+  else if(window.Native)app="older than v8 (no version call)";
+  else app="not running in the app (browser)";
+ }catch(e){app="error reading version"}
+ L.push("app build: "+app);
+ L.push("lead setting: "+remLeadLabel()+" ("+remLead()+" min)");
+ let allowed="n/a";
+ try{if(window.Native&&window.Native.remindersOn)allowed=window.Native.remindersOn()?"yes":"no"}catch(e){allowed="error"}
+ L.push("notifications allowed: "+allowed);
+ const d={};
+ blocks.forEach(function(b){
+  const k="day "+b.day+" "+diagTime(0).replace(/\d/g,"")+(b.start||0)+" \""+String(b.title||"").slice(0,24)+"\"";
+  d[k]=(d[k]||0)+1;
+ });
+ const dupes=Object.keys(d).filter(function(k){return d[k]>1});
+ L.push("blocks in the week: "+blocks.length+"   duplicate blocks: "+dupes.length+(dupes.length?" -> "+dupes.slice(0,3).map(function(k){return k+" x"+d[k]}).join(" ; "):""));
+ const rl=reminderList();
+ const rs={};
+ rl.forEach(function(r){const k=String(r.title).slice(0,24)+"@"+r.at;rs[k]=(rs[k]||0)+1});
+ const rdup=Object.keys(rs).filter(function(k){return rs[k]>1});
+ L.push("reminders sent to the phone: "+rl.length+"   duplicates: "+rdup.length+(rdup.length?" -> "+rdup.slice(0,3).join(" ; "):""));
+ let q=null;
+ try{if(window.Native&&window.Native.armedList)q=JSON.parse(window.Native.armedList()||"[]")}catch(e){q=null}
+ if(!q){
+  L.push("queue on the phone: cannot read \u2014 the app is older than v7");
+ }else{
+  const qm={};
+  q.forEach(function(a){const k=String(a.title).slice(0,24)+"@"+a.when;qm[k]=(qm[k]||0)+1});
+  const qd=Object.keys(qm).filter(function(k){return qm[k]>1});
+  L.push("queue on the phone: "+q.length+" alarms   duplicates: "+qd.length+(qd.length?" -> "+qd.slice(0,4).map(function(k){return diagTime(Number(k.split("@").pop()))+" \""+k.split("@")[0]+"\" x"+qm[k]}).join(" ; "):""));
+  q.sort(function(a,b){return a.when-b.when});
+  q.slice(0,8).forEach(function(a){L.push("   "+diagTime(a.when)+"  "+String(a.title||"").slice(0,30))});
+ }
+ return L.join("\n");
 }
 function fullBackupJSON(){
  return JSON.stringify({version:2,tz:"Africa/Lagos",blocks,history,
@@ -2668,6 +2715,7 @@ $("fsave").onclick=()=>commit(false);$("fdup").onclick=()=>commit(true);$("fcan"
 $("fdel").onclick=()=>{blocks=blocks.filter(b=>b.id!=edId);save();render();$("dlg").close();toast("Deleted")};
 $("iochoose").onclick=openIOFile;
 if($("bfull"))$("bfull").onclick=saveFullBackup;
+if($("bdiag"))$("bdiag").onclick=function(){openIO("diag")};
 if($("iofileinput"))$("iofileinput").onchange=handleIOFile;
 $("iosave").onclick=saveIOFile;
 $("ioclose").onclick=()=>$("iod").close();$("bdx").onclick=()=>$("bd").close();$("bd").addEventListener("click",e=>{if(e.target.id=="bd")$("bd").close()});$("ioapply").onclick=doImport;
@@ -3206,7 +3254,7 @@ function openFromLink(){
 if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js").catch(()=>{})}
 if(hasPush()&&Notification.permission=="granted"){$("bnot").textContent="🔔 On";$("btest").style.display=""}
 window.addEventListener("storage",e=>{if(e.key==KEY){blocks=load();render()}if(e.key==HIST_KEY){history=loadHistory();renderCalendar()}});
-window.APP_BUILD="v55";
+window.APP_BUILD="v56";
 /* v47: the chip is the version he checks on his phone - keep it tied to the build, never typed by hand */
 (function(){function st(){var e=document.getElementById("bv");if(e)e.textContent=window.APP_BUILD;}
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",st);else st();})();
