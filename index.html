@@ -626,7 +626,7 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
 </script></head>
 <body data-sec="schedule"><canvas id="confettiCanvas"></canvas><button type="button" id="rdFab" class="rd-fab" aria-label="Open the reading challenge" hidden><svg viewBox="0 0 56 56" aria-hidden="true"><circle class="rd-ring-bg" cx="28" cy="28" r="25"/><circle class="rd-ring" id="rdRing" cx="28" cy="28" r="25" stroke-dasharray="157" stroke-dashoffset="157"/></svg><span id="rdFabGlyph" aria-hidden="true">▭</span><i class="rd-dot" id="rdDot" hidden aria-hidden="true"></i></button><div class="wrap">
 <div class="topbar"><header class="top">
- <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Schedule <span id="bv" class="sub" title="App version">v47</span></div>
+ <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Schedule <span id="bv" class="sub" title="App version">v48</span></div>
  <div class="top-actions">
   <span id="net" role="status" style="display:none">Offline</span>
   
@@ -743,6 +743,7 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
    <div class="set-row"><div><b>History</b><div class="sub">Every day you have logged — calendar, streaks and the CSV export</div></div><button type="button" id="bopenhist">Open History</button></div>
  <div class="set-row"><div><b>Theme</b><div class="sub">Follows your clock — light 6:30 AM–7:00 PM</div></div><button type="button" id="btheme">Light theme</button></div>
  <div class="set-row"><div><b>Tap sounds</b><div class="sub">A short click when you press a button — quieter at night</div></div><span style="display:flex;gap:8px;flex:none"><button type="button" id="bsoundtest">Test</button><button type="button" id="bsound">Sound on</button></span></div>
+  <div class="set-row" id="remRow" hidden><div><b>Reminders</b><div class="sub" id="remSub">A notification when a block starts</div></div><span style="display:flex;gap:8px;flex:none"><button type="button" id="bremtest" hidden>Test</button><button type="button" id="brem">Turn on</button></span></div>
   </div>
 
   <div class="set-group">
@@ -1591,6 +1592,7 @@ function save(){
  persistBlocks();
  recordDateSnapshot(todayKeyWAT());
  syncSoon();
+ try{pushReminders()}catch(e){}           /* v48: the phone's reminder list follows the week */
 }
 function persistBlocks(){
  try{localStorage.setItem(KEY,JSON.stringify(blocks))}catch(e){}
@@ -3085,7 +3087,7 @@ function openFromLink(){
 if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js").catch(()=>{})}
 if(hasPush()&&Notification.permission=="granted"){$("bnot").textContent="🔔 On";$("btest").style.display=""}
 window.addEventListener("storage",e=>{if(e.key==KEY){blocks=load();render()}if(e.key==HIST_KEY){history=loadHistory();renderCalendar()}});
-window.APP_BUILD="v47";
+window.APP_BUILD="v48";
 /* v47: the chip is the version he checks on his phone - keep it tied to the build, never typed by hand */
 (function(){function st(){var e=document.getElementById("bv");if(e)e.textContent=window.APP_BUILD;}
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",st);else st();})();
@@ -4379,6 +4381,76 @@ document.addEventListener("click",function(e){
  if(!b||b.disabled)return;
  tapSound("tap");
 },true);
+/* v48: reminders. Inside the Android app, the next two days of block start times are
+   handed to the phone itself, which wakes up at each one and posts a notification.
+   No account, no server, no internet needed once the list is there. */
+function remEpoch(key,mins){
+ const t=Date.parse(key+"T00:00:00+01:00");
+ return isNaN(t)?0:t+mins*60000;
+}
+function reminderList(){
+ const out=[];
+ try{
+  const base=todayKeyWAT();
+  for(let i=0;i<2;i++){
+   const key=addDaysKey(base,i);
+   const wd=new Date(key+"T12:00:00+01:00").getUTCDay();
+   viewBlocks().forEach(b=>{
+    if(!b||!b.title)return;
+    if(b.date&&b.date!==key)return;
+    if(!b.date&&Number(b.day)!==wd)return;
+    const t=remEpoch(key,Number(b.start)||0);
+    if(t&&t>Date.now()+30000)out.push({id:String(b.id),title:String(b.title).slice(0,90),start:t});
+   });
+  }
+ }catch(e){}
+ return out.sort((a,b)=>a.start-b.start).slice(0,60);
+}
+function hasNative(){return !!(window.Native&&window.Native.setReminders)}
+function pushReminders(){
+ if(!hasNative())return false;
+ try{window.Native.setReminders(JSON.stringify(reminderList()));return true}catch(e){return false}
+}
+function remLabel(){
+ const row=document.getElementById("remRow");
+ if(!row)return;
+ if(!hasNative()){row.hidden=true;return}
+ row.hidden=false;
+ let on=false;
+ try{on=!!window.Native.remindersOn()}catch(e){on=false}
+ const b=document.getElementById("brem"),t=document.getElementById("bremtest"),sub=document.getElementById("remSub");
+ if(b)b.textContent=on?"On \u2713":"Turn on";
+ if(t)t.hidden=!on;
+ if(sub){
+  let n=0;try{n=pushReminders()?reminderList().length:0}catch(e){n=0}
+  sub.textContent=on
+   ?("A notification when a block starts \u2014 "+n+" queued")
+   :"A notification when a block starts";
+ }
+}
+(function remindersWire(){
+ function init(){
+  remLabel();
+  const b=document.getElementById("brem"),t=document.getElementById("bremtest");
+  if(b)b.onclick=function(){
+   if(!hasNative())return;
+   try{window.Native.askReminders()}catch(e){}
+   setTimeout(function(){
+    pushReminders();remLabel();
+    try{toast(window.Native&&window.Native.remindersOn()?"Reminders on \u2014 tap Test to see one":"Allow notifications to use reminders",3000)}catch(x){}
+   },1000);
+  };
+  if(t)t.onclick=function(){
+   try{window.Native.testReminder()}catch(e){}
+  };
+ }
+ if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",init);else init();
+ setTimeout(init,600);
+})();
+document.addEventListener("visibilitychange",function(){
+ if(!document.hidden){try{pushReminders();remLabel()}catch(e){}}
+});
+
 /* v47: the service worker serves the saved copy instantly and refreshes behind it.
    When that background copy turns out to be a different build, say so once. */
 if("serviceWorker" in navigator&&navigator.serviceWorker){
