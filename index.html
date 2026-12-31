@@ -626,7 +626,7 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
 </script></head>
 <body data-sec="schedule"><canvas id="confettiCanvas"></canvas><button type="button" id="rdFab" class="rd-fab" aria-label="Open the reading challenge" hidden><svg viewBox="0 0 56 56" aria-hidden="true"><circle class="rd-ring-bg" cx="28" cy="28" r="25"/><circle class="rd-ring" id="rdRing" cx="28" cy="28" r="25" stroke-dasharray="157" stroke-dashoffset="157"/></svg><span id="rdFabGlyph" aria-hidden="true">▭</span><i class="rd-dot" id="rdDot" hidden aria-hidden="true"></i></button><div class="wrap">
 <div class="topbar"><header class="top">
- <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Schedule <span id="bv" class="sub" title="App version">v52</span></div>
+ <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Schedule <span id="bv" class="sub" title="App version">v53</span></div>
  <div class="top-actions">
   <span id="net" role="status" style="display:none">Offline</span>
   
@@ -726,7 +726,8 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
    <h3>Data</h3>
    <p class="sub">Backups live in this browser on this device — not on the server, not in any cloud. Export is the only copy that survives losing the phone.</p>
    <div class="set-row"><div><b>Backups</b><div class="sub">Restore an earlier copy of the week</div></div><button type="button" id="bbak">Open</button></div>
-   <div class="set-row"><div><b>Export JSON</b><div class="sub">Download everything as a file</div></div><button type="button" id="bexp">Export</button></div>
+   <div class="set-row"><div><b>Full backup</b><div class="sub">One file with everything \u2014 week, seasons, activities, reading. Import it in the app with Choose file.</div></div><button type="button" class="pri" id="bfull">Save file</button></div>
+   <div class="set-row"><div><b>Export JSON</b><div class="sub">Open the export so you can copy it</div></div><button type="button" id="bexp">Export</button></div>
    <div class="set-row"><div><b>Import JSON</b><div class="sub">Load a file back in</div></div><button type="button" id="bimp">Import</button></div>
   </div>
 
@@ -2089,14 +2090,7 @@ function openIO(mode){
  const bCh=$("iochoose"),bSv=$("iosave");
  if(bCh)bCh.style.display=(mode==="imp")?"":"none";
  if(bSv)bSv.style.display=(mode==="exp")?"":"none";
- if(mode=="exp"){$("iot").textContent="Export JSON";$("ioh").textContent="Copy this JSON backup or paste it into another browser/device via Import JSON.";ta.value=JSON.stringify({version:2,tz:"Africa/Lagos",blocks,history,
-  seasons:loadSeasons(),activeSeason:activeSeason(),
-  activities:(typeof ACTS!=="undefined"?ACTS:[]),
-  reading:(typeof RD!=="undefined"?RD.ticks:{}),
-  prefs:{theme:(function(){try{return localStorage.getItem("wat-theme-v1")||""}catch(e){return""}})(),
-         sound:(function(){try{return localStorage.getItem("wat-sound-v1")||""}catch(e){return""}})(),
-         lead:(function(){try{return localStorage.getItem("wat-remind-lead-v1")||""}catch(e){return""}})()}
- },null,1);ta.readOnly=true;$("ioapply").style.display="none";$("iocopy").style.display=""}
+ if(mode=="exp"){$("iot").textContent="Export JSON";$("ioh").textContent="Copy this JSON backup or paste it into another browser/device via Import JSON.";ta.value=fullBackupJSON();ta.readOnly=true;$("ioapply").style.display="none";$("iocopy").style.display=""}
  else{$("iot").textContent="Import JSON";$("ioh").textContent="Tap Choose file and pick the export \u2014 that is the reliable route. Pasting works too, but big exports can get cut off. From this app or any older version. — from this app or any older version. Blocks are matched by day, time and name, so nothing lands in the wrong box. This replaces the current blocks and merges history.";ta.value="";ta.readOnly=false;$("ioapply").style.display="";$("iocopy").style.display="none"}
  $("iod").showModal();if(mode=="exp")ta.select();
 }
@@ -2132,6 +2126,29 @@ function saveIOFile(){
   setTimeout(function(){URL.revokeObjectURL(url)},4000);
   toast("Saved "+name,2600);
  }catch(e){toast("Could not save the file \u2014 use Copy",2600)}
+}
+function fullBackupJSON(){
+ return JSON.stringify({version:2,tz:"Africa/Lagos",blocks,history,
+  seasons:loadSeasons(),activeSeason:activeSeason(),
+  activities:(typeof ACTS!=="undefined"?ACTS:[]),
+  reading:(typeof RD!=="undefined"?RD.ticks:{}),
+  prefs:{theme:(function(){try{return localStorage.getItem("wat-theme-v1")||""}catch(e){return""}})(),
+         sound:(function(){try{return localStorage.getItem("wat-sound-v1")||""}catch(e){return""}})(),
+         lead:(function(){try{return localStorage.getItem("wat-remind-lead-v1")||""}catch(e){return""}})()}
+ },null,1);
+}
+/* v53: one tap in the browser, one file, everything in it */
+function saveFullBackup(){
+ try{
+  const name="schedule-full-"+todayKeyWAT()+".json";
+  const blob=new Blob([fullBackupJSON()],{type:"application/json"});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement("a");a.href=url;a.download=name;
+  document.body.appendChild(a);a.click();a.remove();
+  setTimeout(function(){URL.revokeObjectURL(url)},5000);
+  let n=0;try{n=JSON.parse(fullBackupJSON()).blocks.length}catch(e){}
+  toast("Saved "+name+" ("+n+" blocks + seasons, activities, reading). In the app: Import JSON \u2192 Choose file.",6000);
+ }catch(e){toast("Could not save the file \u2014 use Export JSON \u2192 Copy instead",3200)}
 }
 function openExportForTest(){
  const ta=document.getElementById("iota");
@@ -2650,6 +2667,7 @@ $("brst").onclick=()=>{const b=$("brst");if(!rst){rst=true;b.textContent="Click 
 $("fsave").onclick=()=>commit(false);$("fdup").onclick=()=>commit(true);$("fcan").onclick=()=>$("dlg").close();
 $("fdel").onclick=()=>{blocks=blocks.filter(b=>b.id!=edId);save();render();$("dlg").close();toast("Deleted")};
 $("iochoose").onclick=openIOFile;
+if($("bfull"))$("bfull").onclick=saveFullBackup;
 if($("iofileinput"))$("iofileinput").onchange=handleIOFile;
 $("iosave").onclick=saveIOFile;
 $("ioclose").onclick=()=>$("iod").close();$("bdx").onclick=()=>$("bd").close();$("bd").addEventListener("click",e=>{if(e.target.id=="bd")$("bd").close()});$("ioapply").onclick=doImport;
@@ -3188,7 +3206,7 @@ function openFromLink(){
 if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js").catch(()=>{})}
 if(hasPush()&&Notification.permission=="granted"){$("bnot").textContent="🔔 On";$("btest").style.display=""}
 window.addEventListener("storage",e=>{if(e.key==KEY){blocks=load();render()}if(e.key==HIST_KEY){history=loadHistory();renderCalendar()}});
-window.APP_BUILD="v52";
+window.APP_BUILD="v53";
 /* v47: the chip is the version he checks on his phone - keep it tied to the build, never typed by hand */
 (function(){function st(){var e=document.getElementById("bv");if(e)e.textContent=window.APP_BUILD;}
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",st);else st();})();
