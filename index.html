@@ -667,6 +667,11 @@ body[data-sec="schedule"] .nowpin.on{display:inline-flex}
 .wt-counters{border-top:1px solid var(--ln2);padding-top:10px;margin-top:4px}
 :root[data-theme="light"] .wt-row{border-bottom:1px solid rgba(20,40,60,.14)}
 .wt-row:last-of-type{border-bottom:0}
+.ev-areas{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 8px}
+.ev-area{font-size:12px;padding:6px 9px;border-radius:9px;border:1px solid var(--ln2);color:var(--tx);opacity:.75}
+.ev-area.on{background:#1e7a45;border-color:#1e7a45;color:#fff;opacity:1;font-weight:700}
+.ev-area.gap{border-style:dashed;opacity:.9}
+.ev-q{font-size:13px;margin:0 0 10px;font-weight:600}
 .cfm{max-width:min(92vw,460px)}
 /* v67: nothing behind an open sheet may move. */
 dialog[open]{overscroll-behavior:contain}
@@ -683,7 +688,7 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
 </script></head>
 <body data-sec="schedule"><canvas id="confettiCanvas"></canvas><button type="button" id="rdFab" class="rd-fab" aria-label="Open the reading challenge" hidden><svg viewBox="0 0 56 56" aria-hidden="true"><circle class="rd-ring-bg" cx="28" cy="28" r="25"/><circle class="rd-ring" id="rdRing" cx="28" cy="28" r="25" stroke-dasharray="157" stroke-dashoffset="157"/></svg><span id="rdFabGlyph" aria-hidden="true">▭</span><i class="rd-dot" id="rdDot" hidden aria-hidden="true"></i></button><div class="wrap">
 <div class="topbar"><header class="top">
- <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Schedule <span id="bv" class="sub" title="App version">v69</span></div>
+ <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Schedule <span id="bv" class="sub" title="App version">v70</span></div>
  <div class="top-actions">
   <span id="net" role="status" style="display:none">Offline</span>
   
@@ -696,7 +701,7 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
  <button type="button" class="on" data-sec="schedule" aria-controls="schedule" aria-pressed="true">Schedule</button>
  <button type="button" data-sec="core" aria-controls="core" aria-pressed="false">Core areas</button>
  <button type="button" data-sec="week" aria-controls="week" aria-pressed="false">Week summary</button>
- <button type="button" data-sec="act" aria-controls="activities" aria-pressed="false">Activities</button>
+ <button type="button" data-sec="cal" aria-controls="calendar" aria-pressed="false">History</button>
  <button type="button" data-sec="set" aria-controls="settings" aria-pressed="false">Settings</button>
 </nav>
 <div class="peek-bar" id="peekBar" hidden><span id="peekText"></span><button type="button" id="peekExit">Leave preview</button></div>
@@ -805,6 +810,7 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
    <h3>Appearance</h3>
    <div class="set-row"><div><b>Message button</b><div class="sub">Floats on every page and opens Reading — drag it anywhere</div></div><button type="button" id="bfab">Hide button</button></div>
    <div class="set-row"><div><b>Reading challenge</b><div class="sub">The 2027 plan — open it without the floating button</div></div><button type="button" id="bopenrd">Open Reading</button></div>
+   <div class="set-row"><div><b>Activities</b><div class="sub">Quick jobs you can finish in a free block</div></div><button type="button" id="bopenact">Open Activities</button></div>
    <div class="set-row"><div><b>History</b><div class="sub">Every day you have logged — calendar, streaks and the CSV export</div></div><button type="button" id="bopenhist">Open History</button></div>
  <div class="set-row"><div><b>Theme</b><div class="sub">Follows your clock — light 6:30 AM–7:00 PM</div></div><button type="button" id="btheme">Light theme</button></div>
  <div class="set-row"><div><b>Tap sounds</b><div class="sub">A short click when you press a button — quieter at night</div></div><span style="display:flex;gap:8px;flex:none"><button type="button" id="bsoundtest">Test</button><button type="button" id="bsound">Sound on</button></span></div>
@@ -817,7 +823,6 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
  </section>
 
  <section id="calendar" class="panel section-panel cal sec-cal" aria-labelledby="calendar-title">
-  <button type="button" id="histBack" class="sec-back">‹ Back to Settings</button>
   <div class="panel-hd">
    <h2 id="calendar-title">History</h2>
    <button type="button" id="bcsvAll">Download history CSV</button>
@@ -833,6 +838,7 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
   <div class="rd-tools"><button type="button" id="rdCopy">Copy progress</button><button type="button" id="rdReset">Reset ticks</button></div>
  </section>
  <section id="activities" class="panel section-panel sec-act" aria-labelledby="act-title">
+  <button type="button" id="actBack" class="sec-back">‹ Back to Settings</button>
   <div class="act-head"><h2 id="act-title">Activities</h2><span class="sub" id="actCount"></span></div>
   <p class="act-now" id="actNow" aria-live="polite"></p>
   <div class="act-form">
@@ -2943,7 +2949,11 @@ if(trackerMenu){
 $("badd").onclick=()=>{const d=qDay(),s=Math.max(freeSlot(d),0);openEdit({title:"",cat:"skills",day:d,start:s,end:s+60,tag:"floor",status:"Planned",prop:false},true)};
 $("f_dur").onchange=syncDurInputs;
 $("bexp").onclick=()=>openIO("exp");$("bimp").onclick=()=>openIO("imp");
-$("bnewWeek").onclick=startNewWeek;
+$("bnewWeek").onclick=function(){
+ askConfirm({title:"Start a new week?",
+  body:"Every tick goes back to Planned and one-off blocks from past days are cleared. The days you have already logged stay in History, and today is snapshotted first.",
+  ok:"Start the week"}).then(function(ok){if(ok)startNewWeek()});
+};
 $("bfix").onclick=doRepair;
 $("bcsvWeek").onclick=exportWeekCSV;$("bcsvAll").onclick=exportHistoryCSV;
 $("bref").onclick=()=>{blocks=load();render();toast("Refreshed from saved data")};
@@ -3652,7 +3662,7 @@ function openFromLink(){
 if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js").catch(()=>{})}
 if(hasPush()&&Notification.permission=="granted"){$("bnot").textContent="🔔 On";$("btest").style.display=""}
 window.addEventListener("storage",e=>{if(e.key==KEY){blocks=load();render()}if(e.key==HIST_KEY){history=loadHistory();renderCalendar()}});
-window.APP_BUILD="v69";
+window.APP_BUILD="v70";
 /* v47: the chip is the version he checks on his phone - keep it tied to the build, never typed by hand */
 (function(){function st(){var e=document.getElementById("bv");if(e)e.textContent=window.APP_BUILD;}
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",st);else st();})();
@@ -4303,7 +4313,12 @@ if($("backupList"))$("backupList").onclick=e=>{
  const r=e.target.closest("[data-restore]");if(r){restoreSnap(r.dataset.restore);return}
  const d=e.target.closest("[data-download]");if(d){downloadSnap(d.dataset.download);return}
 };
-if($("bcheckin"))$("bcheckin").onclick=()=>{checkInsPresent()?removeCheckIns():addCheckIns()};
+if($("bcheckin"))$("bcheckin").onclick=function(){
+ const here=checkInsPresent();
+ askConfirm({title:here?"Remove the review check-ins?":"Add the review check-ins?",
+  body:here?"The daily and Sunday review blocks come off this week. You can put them back any time.":"A short daily review block and a Sunday review go onto the week, in a free evening slot.",
+  ok:here?"Remove":"Add",danger:here}).then(function(ok){if(!ok)return;here?removeCheckIns():addCheckIns()});
+};
 if($("bevening"))$("bevening").onclick=openEvening;
 if($("eveningClose"))$("eveningClose").onclick=()=>{
  $("eveningDialog").close();
@@ -4435,21 +4450,52 @@ function removeCheckIns(){
 }
 
 /* ===================== Evening check-in ===================== */
+/* v70: the evening check-in asks one question - did you touch every area today?
+   It skips the routine scaffolding (waking up, travelling, pockets of time) and the
+   administrative work, and keeps the blocks that are actually the work. */
+const EV_SKIP=/\b(wake|water|settle|travel|commute|transit|unscheduled|pocket|buffer|break|meal|lunch|dinner|rest)\b|leaders? check-?in|growth plan|check-?in with|admin|inbox|planning|prep\b/i;
+function evImportant(b){
+ if(!b)return false;
+ if(blockArea(b)==="buffer")return false;
+ if(EV_SKIP.test(String(b.title||"")))return false;
+ return true;
+}
 function eveningCandidates(){
  const d=todayIdx(),dk=todayKeyWAT(),now=nowMinutesWAT();
- return blocks.filter(b=>(b.date?b.date===dk:b.day===d)&&b.end<=now&&b.status==="Planned")
+ return blocks.filter(b=>(b.date?b.date===dk:b.day===d)&&b.end<=now&&b.status==="Planned"&&evImportant(b))
   .sort((a,b)=>a.start-b.start);
+}
+function eveningAreas(){
+ const d=todayIdx(),dk=todayKeyWAT(),out={};
+ AREA_ORDER.forEach(function(a){out[a]={logged:0,planned:0,scheduled:0}});
+ blocks.forEach(function(b){
+  const onDay=(b.date?b.date===dk:b.day===d);
+  if(!onDay)return;
+  [blockArea(b)].concat(b.also||[]).forEach(function(a){
+   if(!out[a])return;
+   out[a].scheduled++;out[a].planned+=bPlanned(b);out[a].logged+=bActual(b);
+  });
+ });
+ return out;
 }
 function renderEvening(){
  const list=eveningCandidates(),el=$("eveningList");
  if(!el)return;
- el.innerHTML=list.length?list.map(b=>{
+ const ar=eveningAreas();
+ const touched=AREA_ORDER.filter(a=>ar[a].logged>0).length;
+ const strip='<div class="ev-areas">'+AREA_ORDER.map(function(a){
+   const x=ar[a],on=x.logged>0;
+   return '<span class="ev-area'+(on?" on":"")+(x.scheduled&&!on?" gap":"")+'" title="'+(on?x.logged+" min logged":"nothing logged yet")+'">'+
+     (on?"\u2713 ":"\u25cb ")+esc(AREAS[a][0])+'</span>';
+  }).join("")+'</div>'+
+  '<p class="ev-q">Did you touch all these areas? '+touched+' of 7 logged today.</p>';
+ el.innerHTML=strip+(list.length?list.map(b=>{
   const [hd]=splitT2(b.title);
   return '<div class="ev-row"><div class="ev-t"><b>'+esc(hd)+'</b><span class="sub">'+fmt(b.start)+"–"+fmt(b.end)+'</span></div>'+
    '<div class="ev-acts"><button type="button" class="ok" data-ev="'+esc(b.id)+'" data-ev-s="Done">Done</button>'+
    '<button type="button" data-ev="'+esc(b.id)+'" data-ev-s="Missed">Missed</button></div></div>';
- }).join(""):'<p class="sub">Nothing left unanswered from today. Clean day.</p>';
- $("eveningSub").textContent=list.length?("Twenty seconds. "+list.length+" block"+(list.length===1?"":"s")+" still unanswered."):"Twenty seconds. Nothing outstanding.";
+ }).join(""):'<p class="sub">Nothing left unanswered from today. Clean day.</p>');
+ $("eveningSub").textContent=list.length?("Twenty seconds. "+list.length+" important block"+(list.length===1?"":"s")+" still unanswered."):"Twenty seconds. Nothing outstanding.";
 }
 let EV_OPEN=0;
 function openEvening(){
@@ -5015,7 +5061,7 @@ function rdBackLabel(){
  b.textContent="\u2039 Back to "+((SECNAME&&SECNAME[rdPrev])||"Schedule");
 }
 function histBackLabel(){
- const b=document.getElementById("histBack");if(!b)return;
+ const b=document.getElementById("histBack");if(!b)return;   /* v70: History is a tab now, no back link */
  b.textContent="\u2039 Back to "+((SECNAME&&SECNAME[histPrev])||"Settings");
 }
 function refreshBacks(){
@@ -5102,6 +5148,10 @@ function actRender(){
  if(hb)hb.onclick=()=>setSection(histPrev||"set");
  const oh=document.getElementById("bopenhist");
  if(oh)oh.onclick=()=>{setSection("cal");try{window.scrollTo(0,0)}catch(e){}};
+ const oa=document.getElementById("bopenact");
+ if(oa)oa.onclick=()=>{setSection("act");try{window.scrollTo(0,0)}catch(e){}};
+ const ab=document.getElementById("actBack");
+ if(ab)ab.onclick=()=>setSection("set");
 })();
 
 document.addEventListener("click",e=>{const b=e.target.closest&&e.target.closest("#pulseCheckin");if(b){e.preventDefault();try{openEvening()}catch(err){}}});
