@@ -667,6 +667,12 @@ body[data-sec="schedule"] .nowpin.on{display:inline-flex}
 .wt-counters{border-top:1px solid var(--ln2);padding-top:10px;margin-top:4px}
 :root[data-theme="light"] .wt-row{border-bottom:1px solid rgba(20,40,60,.14)}
 .wt-row:last-of-type{border-bottom:0}
+.rd-quote{margin:0 0 14px;padding:12px 14px;border-left:3px solid var(--ac);background:var(--tint);border-radius:10px}
+.rd-quote p{margin:0 0 6px;font-size:14.5px;line-height:1.45;font-weight:600;color:var(--tx)}
+.rd-quote small{display:block;font-size:11.5px;color:var(--mu)}
+.bd-quote{margin:8px 0 2px;padding:10px 12px;border-left:3px solid var(--ac);background:var(--tint);border-radius:10px}
+.bd-quote p{margin:0 0 4px;font-size:13.5px;line-height:1.4;font-weight:600;color:var(--tx)}
+.bd-quote small{font-size:11px;color:var(--mu)}
 .ev-areas{display:flex;flex-wrap:wrap;gap:6px;margin:2px 0 8px}
 .ev-area{font-size:12px;padding:6px 9px;border-radius:9px;border:1px solid var(--ln2);color:var(--tx);opacity:.75}
 .ev-area.on{background:#1e7a45;border-color:#1e7a45;color:#fff;opacity:1;font-weight:700}
@@ -693,7 +699,7 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
 </script></head>
 <body data-sec="schedule"><canvas id="confettiCanvas"></canvas><button type="button" id="rdFab" class="rd-fab" aria-label="Open the reading challenge" hidden><svg viewBox="0 0 56 56" aria-hidden="true"><circle class="rd-ring-bg" cx="28" cy="28" r="25"/><circle class="rd-ring" id="rdRing" cx="28" cy="28" r="25" stroke-dasharray="157" stroke-dashoffset="157"/></svg><span id="rdFabGlyph" aria-hidden="true">▭</span><i class="rd-dot" id="rdDot" hidden aria-hidden="true"></i></button><div class="wrap">
 <div class="topbar"><header class="top">
- <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Schedule <span id="bv" class="sub" title="App version">v71</span></div>
+ <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Schedule <span id="bv" class="sub" title="App version">v72</span></div>
  <div class="top-actions">
   <span id="net" role="status" style="display:none">Offline</span>
   
@@ -2518,6 +2524,7 @@ function openDetail(b,date=null){
  $("bdb").innerHTML=statusBar(b)
   +(!date&&b.status==="Missed"?`<div class="bd-sec">Rescue it</div><div id="bmvc"><button type="button" class="pri mvbtn" id="bmv">\u2192 Move to next free slot</button></div>`:"")
   +`<div class="bd-sec">Do now</div><p class="bd-do">${esc(dt||hd)}</p>`
+  +(isReadBlock(b)&&typeof rdQuoteHtml==="function"?(function(){try{const q=rdQuoteHtml();return q?q.replace('class="rd-quote"','class="bd-quote"'):""}catch(e){return ""}})():"")
   +`<div class="bd-sec nt-head" style="padding-top:6px;margin-top:16px"><b>Notes${(b.notes&&b.notes.length)?" ("+b.notes.filter(n=>!n.done).length+" open of "+b.notes.length+")":""}</b><small class="nt-n">${(b.notes&&b.notes.length)?"tick when done":"plan what you’ll do here"}</small></div>`+notesHtml(b)
   +`<div class="bd-sec rd rdl" style="padding-top:6px;margin-top:16px"><b>Avoid right now</b></div><ul class="av">${avoidList(b).map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`;
  curId=b.id;
@@ -3667,7 +3674,7 @@ function openFromLink(){
 if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js").catch(()=>{})}
 if(hasPush()&&Notification.permission=="granted"){$("bnot").textContent="🔔 On";$("btest").style.display=""}
 window.addEventListener("storage",e=>{if(e.key==KEY){blocks=load();render()}if(e.key==HIST_KEY){history=loadHistory();renderCalendar()}});
-window.APP_BUILD="v71";
+window.APP_BUILD="v72";
 /* v47: the chip is the version he checks on his phone - keep it tied to the build, never typed by hand */
 (function(){function st(){var e=document.getElementById("bv");if(e)e.textContent=window.APP_BUILD;}
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",st);else st();})();
@@ -4594,6 +4601,36 @@ const RD_CATS=["Sales","Personal Development","Finance","Design","Spiritual"];
 const RD_ANCHOR=[["$100M Leads",390,0],["Secrets of the Millionaire Mind",224,2],["$100M Offers",138,0],["$100M Money Models",188,0],["Sell Like Crazy",393,0],["The Power of Discipline",308,1],["Change by Design",265,3],["The Millionaire Fastlane",340,2],["Creative Acts for Curious People",489,3]];
 const RD_SPARK=[["7 Critical Questions",37,1],["CYWC Gen Z Version 1",65,2],["Steal Like an Artist",136,3],["Acts 29 Prayer eBook",178,4],["Richest Man in Babylon",135,2],["The Believer's Authority",72,4],["Atomic Habits",256,1],["Start Your First Affiliate Side Business",47,0],["Power of Praying Long Hours in Tongues",78,4],["Think and Grow Rich",243,2],["Design Eden Manual",30,3],["The 21 Irrefutable Laws of Leadership",135,1],["Preaching the Gospel Effectively",84,4],["The Art of Public Speaking",285,1],["The Invisible Architect",37,3],["The Power of Meditation",50,4]];
 const RD_START=Date.UTC(2027,0,1),RD_DAYMS=864e5,RD_TOTAL=4603,RD_KEY="wat-reading-v1";
+/* v72: a line to open the reading screen with, taken from the book the plan has you in today.
+   Where I was not certain of the book's own wording, the line is a focus line without an author
+   rather than a quote invented for the author. Scripture is quoted from the King James text. */
+const RD_QUOTES={
+ "$100M Leads":[{q:"Volume negates luck.",a:"Alex Hormozi"},{q:"Give away the secrets, sell the implementation.",a:"Alex Hormozi"}],
+ "$100M Offers":[{q:"Make offers so good people feel stupid saying no.",a:"Alex Hormozi"},{q:"The goal is not to make a sale; it is to make an offer worth taking.",a:"Alex Hormozi"}],
+ "$100M Money Models":[{q:"A business lives on the second purchase, not the first.",a:"Alex Hormozi"}],
+ "Secrets of the Millionaire Mind":[{q:"Your income can grow only to the extent that you do.",a:"T. Harv Eker"},{q:"Give me five minutes and I can predict your financial future for the rest of your life.",a:"T. Harv Eker"}],
+ "Sell Like Crazy":[{q:"Sell people what they already want to buy.",a:"Sabri Suby"}],
+ "The Richest Man in Babylon":[{q:"A part of all you earn is yours to keep.",a:"George S. Clason"},{q:"Pay yourself first.",a:"George S. Clason"}],
+ "Think and Grow Rich":[{q:"Whatever the mind can conceive and believe, it can achieve.",a:"Napoleon Hill"},{q:"The starting point of all achievement is desire.",a:"Napoleon Hill"}],
+ "Atomic Habits":[{q:"You do not rise to the level of your goals. You fall to the level of your systems.",a:"James Clear"},{q:"Every action you take is a vote for the type of person you wish to become.",a:"James Clear"}],
+ "The 21 Irrefutable Laws of Leadership":[{q:"If you think you are leading and no one is following you, then you are only taking a walk.",a:"John C. Maxwell"},{q:"Leadership is influence. Nothing more, nothing less.",a:"John C. Maxwell"}],
+ "Steal Like an Artist":[{q:"Nothing is original. Steal from anywhere that resonates with inspiration.",a:"Austin Kleon"},{q:"Do good work and share it with people.",a:"Austin Kleon"}],
+ "The Millionaire Fastlane":[{q:"The road to wealth is not a salary; it is an asset that earns without you.",a:"MJ DeMarco"}],
+ "The Power of Discipline":[{q:"Discipline is the bridge between the plan and the result.",a:"focus line"}],
+ "Change by Design":[{q:"Design thinking begins with the needs of the people you are building for.",a:"focus line"}],
+ "Creative Acts for Curious People":[{q:"Curiosity is a practice, not a talent. Do one small experiment today.",a:"focus line"}],
+ "Acts 29 Prayer eBook":[{q:"“Call unto me, and I will answer thee, and shew thee great and mighty things.”",a:"Jeremiah 33:3, KJV"}],
+ "The Believer's Authority":[{q:"“Behold, I give unto you power to tread on serpents and scorpions.”",a:"Luke 10:19, KJV"}],
+ "Power of Praying Long Hours in Tongues":[{q:"“Praying always with all prayer and supplication in the Spirit.”",a:"Ephesians 6:18, KJV"}],
+ "The Power of Meditation":[{q:"“In his law doth he meditate day and night.”",a:"Psalm 1:2, KJV"}],
+ "Preaching the Gospel Effectively":[{q:"“Woe is unto me, if I preach not the gospel!”",a:"1 Corinthians 9:16, KJV"}],
+ "The Art of Public Speaking":[{q:"Speak to be understood, not to be admired.",a:"focus line"}],
+ "The Invisible Architect":[{q:"Build quietly. The structure shows up long after the work does.",a:"focus line"}],
+ "CYWC Gen Z Version 1":[{q:"Write for the reader who is five years behind you.",a:"focus line"}],
+ "7 Critical Questions":[{q:"Ask the question that makes the next hour obvious.",a:"focus line"}],
+ "Start Your First Affiliate Side Business":[{q:"One small offer, shipped this week, beats a perfect plan.",a:"focus line"}]
+};
+const RD_FOCUS=["Read for the change, not for the count.","Slow is fine. Stopped is not.","One page past the excuse counts."];
 const RD_FABPOS="wat-fab-reading-v1",RD_FABSHOW="wat-fab-reading-show";
 function rdDate(n){return new Date(RD_START+(n-1)*RD_DAYMS)}
 function rdFmt(n,o){return rdDate(n).toLocaleDateString("en-GB",Object.assign({month:"short",day:"numeric",timeZone:"UTC"},o||{}))}
@@ -4634,6 +4671,39 @@ function rdEnsure(){
  window.addEventListener("resize",rdFabPlace);
 }
 function rdSave(){try{localStorage.setItem(RD_KEY,JSON.stringify(RD.ticks))}catch(e){}}
+/* what the plan has him in today: the anchor book first, then the spark book */
+function rdTodayBooks(day){
+ try{
+  rdEnsure();
+  const n=day||rdTodayNum();
+  if(!rdIn(n))return [];
+  const row=RD.data.days[n-1]||{a:[],s:[]};
+  const out=[];
+  row.a.concat(row.s).forEach(function(g){
+   if(!out.some(function(o){return o.t===g.b.t}))out.push({t:g.b.t,from:g.from,to:g.to,pages:g.b.p});
+  });
+  return out;
+ }catch(e){return []}
+}
+function rdQuoteFor(day){
+ const books=rdTodayBooks(day),n=day||rdTodayNum();
+ const pick=function(t){
+  const list=RD_QUOTES[t];
+  if(!list||!list.length)return null;
+  return list[Math.floor(Math.max(0,(n-1))/4)%list.length];   /* a line holds for a few days, then moves on */
+ };
+ for(let i=0;i<books.length;i++){const q=pick(books[i].t);if(q)return {q:q.q,a:q.a,book:books[i]}}
+ if(books.length)return {q:RD_FOCUS[Math.floor(Math.max(0,(n-1))/4)%RD_FOCUS.length],a:"focus line",book:books[0]};
+ return null;
+}
+function rdQuoteHtml(day){
+ const x=rdQuoteFor(day);
+ if(!x)return "";
+ const who=(x.a&&x.a!=="focus line")?x.a+", ":"";
+ const pages=x.book.from===x.book.to?("p. "+x.book.from):("pp. "+x.book.from+"\u2013"+x.book.to);
+ return '<div class="rd-quote"><p>\u201c'+esc(x.q)+'\u201d</p>'+
+   '<small>'+esc(who)+esc(x.book.t)+' \u00b7 today '+pages+' of '+x.book.pages+'</small></div>';
+}
 function rdStatus(book){
  const segs=RD.data.days.reduce((acc,x)=>acc.concat(x.a.concat(x.s).filter(g=>g.b===book).map(()=>!!RD.ticks[x.d])),[]);
  return !segs.length?"—":segs.every(Boolean)?"Completed":segs.some(Boolean)?"Reading":"Not started";
@@ -4663,7 +4733,7 @@ function rdRender(){
  rdEnsure();
  const x=rdStats();
  const dash=$("rdDash");
- if(dash)dash.innerHTML='<div class="rd-big">'+x.pct+'%</div><div class="rd-bar"><i style="width:'+Math.min(100,x.pct)+'%"></i></div>'
+ if(dash)dash.innerHTML=rdQuoteHtml()+'<div class="rd-big">'+x.pct+'%</div><div class="rd-bar"><i style="width:'+Math.min(100,x.pct)+'%"></i></div>'
   +'<div class="rd-meta">'+x.read.toLocaleString()+' / '+RD_TOTAL.toLocaleString()+' pages \u00b7 '+x.books+' / 25 books</div>'
   +'<div class="rd-meta"><span>Streak: '+x.streak+' day'+(x.streak===1?'':'s')+' \u00b7 '+x.pace+'</span></div>';
  const tabs=$("rdTabs");
