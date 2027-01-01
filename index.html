@@ -622,6 +622,20 @@ body[data-sec="act"] :is(.sec-sched,.sec-core,.sec-wk,.sec-cal,.sec-set,.sec-rea
 body[data-sec="schedule"] .nowpin.on{display:inline-flex}
 @media (max-width:400px){.nowpin{padding:0 9px;font-size:12px}}
 @media (max-width:400px){.sec-tabs button{font-size:11.5px;padding:8px 2px}}
+/* v63 */
+.bd-also-h,.bd-real-h{display:flex;align-items:baseline;gap:8px;justify-content:space-between}
+.also-wrap{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}
+.also-chip{font:inherit;font-size:12px;padding:8px 10px;border-radius:10px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.05);color:var(--fg,#eee);line-height:1}
+.also-chip.on{background:rgba(120,200,255,.22);border-color:rgba(120,200,255,.6);font-weight:700}
+.also-chip.own{opacity:.55;border-style:dashed}
+.bd-real{width:100%;box-sizing:border-box;min-height:56px;font:inherit;font-size:13px;padding:10px;border-radius:10px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.05);color:var(--fg,#eee);resize:vertical}
+.min-free{display:flex;align-items:center;gap:8px;margin:8px 0 2px;font-size:13px}
+.min-free input{width:84px;font:inherit;padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.06);color:var(--fg,#eee);text-align:center}
+.bd-tools{margin-top:12px}
+.g-own{margin:8px 0;font-size:13px}
+.g-goal{font-size:14px;line-height:1.5;margin:4px 0 10px}
+.g-bar{height:10px;border-radius:6px;background:rgba(255,255,255,.12);overflow:hidden}
+.g-bar i{display:block;height:100%;background:linear-gradient(90deg,#3fb27f,#7ad3a8)}
 </style>
 <script>/* apply the saved theme before the first paint so there is no flash */
 try{if("scrollRestoration" in history)history.scrollRestoration="manual"}catch(e){}
@@ -630,7 +644,7 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
 </script></head>
 <body data-sec="schedule"><canvas id="confettiCanvas"></canvas><button type="button" id="rdFab" class="rd-fab" aria-label="Open the reading challenge" hidden><svg viewBox="0 0 56 56" aria-hidden="true"><circle class="rd-ring-bg" cx="28" cy="28" r="25"/><circle class="rd-ring" id="rdRing" cx="28" cy="28" r="25" stroke-dasharray="157" stroke-dashoffset="157"/></svg><span id="rdFabGlyph" aria-hidden="true">▭</span><i class="rd-dot" id="rdDot" hidden aria-hidden="true"></i></button><div class="wrap">
 <div class="topbar"><header class="top">
- <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Schedule <span id="bv" class="sub" title="App version">v62</span></div>
+ <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Schedule <span id="bv" class="sub" title="App version">v63</span></div>
  <div class="top-actions">
   <span id="net" role="status" style="display:none">Offline</span>
   
@@ -827,6 +841,11 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
  <div class="btns"><button type="button" id="wtclose">Close</button></div>
 </dialog>
 
+<dialog id="gd" aria-labelledby="gdh">
+ <div id="gdh" class="bd-top"></div>
+ <div id="gdb"></div>
+</dialog>
+
 <dialog id="iod" aria-labelledby="iot">
  <b id="iot" style="font-size:16px">JSON</b>
  <div class="sub" id="ioh" style="margin:6px 0"></div>
@@ -950,6 +969,7 @@ const GOALS={
  social:"Stay present with people and keep creating: content, calls, follow-ups, 30 minutes at a time."
 };
 function areaOf(cat){return AREA_OF[cat]||"buffer"}
+function blockArea(b){return areaOf(b&&b.cat)}   /* v63: areaOf takes a category, not a block */
 const TAGS=["anchor","floor","buffer"];
 const FT={spiritual:"Spiritual Depth: fellowship, Bible study, meditation & prayer (30+ min, protected)",academic:"Academic: active math/CS problem-solving",leader:"Leadership: mentoring, check-ins, CIDS & application",skills:"Skills & Tech: Version 1 output (AI, design, video, Jaiy.writes / Perspective)",finance:"Financial Growth: Wealth Plan, finance study, sales, repair execution"};
 let blocks=[],history={},fCat=null,fDay="3",full=false,edId=null,rst=false,fit=true,selId=null,CW=40,rz,section="schedule",timeline=false,scheduleWeek=null;
@@ -1078,6 +1098,8 @@ function normalizeBlock(raw){
   date:(typeof src.date==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(src.date))?src.date:undefined,
   mv:(typeof src.mv==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(src.mv))?src.mv:undefined,
   link:typeof src.link==="string"?src.link:undefined,
+  also:Array.isArray(src.also)?src.also.filter(function(x){return typeof x==="string"&&AREAS[x]!==undefined}):[],
+  real:typeof src.real==="string"?src.real.slice(0,2000):undefined,
   actMins:(status==="Partly"&&isFinite(Number(src.actMins))&&Number(src.actMins)>0)
    ?Math.min(Math.round(Number(src.actMins)),_en-_st):undefined
  };
@@ -2394,22 +2416,28 @@ function downloadCSV(filename,rows){
  toast("Downloaded "+filename);
 }
 function exportWeekCSV(){
- const rows=[["Day","Start","End","Duration_Mins","Actual_Mins","Category","Tag","Status","Title","Notes"]];
+ const rows=[["Day","Start","End","Planned_Min","Actual_Min","Area","Also_Counts_Toward","Goal","Tag","Status","Title","Plan_Notes","Reality_Note"]];
  blocks.slice().sort((a,b)=>a.day-b.day||a.start-b.start).forEach(b=>{
-  rows.push([FULLD[b.day],fmt(b.start),fmt(b.end),bPlanned(b),bActual(b),(CATS[b.cat]||CATS.buffer)[0],b.tag,b.status||"Planned",b.title,(b.notes||[]).map(n=>(n.done?"[x] ":"[ ] ")+n.t).join(" | ")]);
+  const a=blockArea(b);
+  rows.push([FULLD[b.day],fmt(b.start),fmt(b.end),bPlanned(b),bActual(b),(AREAS[a]||["Buffer"])[0],
+   (b.also||[]).map(x=>(AREAS[x]||[x])[0]).join(" + "),GOALS[a]||"",b.tag,b.status||"Planned",b.title,
+   (b.notes||[]).map(n=>(n.done?"[x] ":"[ ] ")+(n.t||n.text||"")).join(" | "),b.real||""]);
  });
  downloadCSV(`weekly-schedule-${todayKeyWAT()}.csv`,rows);
 }
 function exportHistoryCSV(){
- const rows=[["Date","Day","Start","End","Duration_Mins","Actual_Mins","Category","Status","Title","Notes"]];
+ const rows=[["Date","Day","Start","End","Planned_Min","Actual_Min","Area","Also_Counts_Toward","Status","Title","Plan_Notes","Reality_Note"]];
  Object.keys(history).sort().forEach(dk=>{
   const snap=history[dk];
   (snap.blocks||[]).forEach(b=>{
-   rows.push([dk,snap.dayName||"",fmt(b.start),fmt(b.end),bPlanned(b),bActual(b),(CATS[b.cat]||CATS.buffer)[0],historyStatus(b),b.title,(b.notes||[]).map(n=>(n.done?"[x] ":"[ ] ")+(n.t||n.text||"")).join(" | ")]);
+   const ha=blockArea(b);
+   rows.push([dk,snap.dayName||"",fmt(b.start),fmt(b.end),bPlanned(b),bActual(b),(AREAS[ha]||["Buffer"])[0],
+    (b.also||[]).map(x=>(AREAS[x]||[x])[0]).join(" + "),historyStatus(b),b.title,
+    (b.notes||[]).map(n=>(n.done?"[x] ":"[ ] ")+(n.t||n.text||"")).join(" | "),b.real||""]);
   });
  });
  if(rows.length===1){
-  rows.push([todayKeyWAT(),FULLD[todayIdx()],"","","","","","No archived day snapshots yet — tick blocks Done or Missed to log days."]);
+  rows.push([todayKeyWAT(),FULLD[todayIdx()],"","","","","","","","No archived day snapshots yet — tick blocks Done or Missed to log days."]);
  }
  downloadCSV(`schedule-history-${todayKeyWAT()}.csv`,rows);
 }
@@ -2461,6 +2489,44 @@ function updateDetailNotes(b,notes){
  save();
  render();
  return true;
+}
+/* v63: extra tags, reality note, free minutes, and a way to see the goal behind a block */
+function alsoChips(b){
+ const own=blockArea(b);
+ return AREA_ORDER.map(function(a){
+  const on=(b.also||[]).indexOf(a)>=0, isOwn=a===own;
+  return `<button type="button" class="also-chip${on?" on":""}${isOwn?" own":""}" data-also="${a}"${isOwn?" disabled aria-disabled=\"true\"":""}>${isOwn?"\u25cf ":""}${esc(AREAS[a][0])}</button>`;
+ }).join("");
+}
+function toggleAlso(b,area){
+ if(!b||!AREAS[area])return;
+ if(blockArea(b)===area)return;                 /* the core area is fixed by the category */
+ const a=(b.also||[]).filter(x=>x!==area);
+ if((b.also||[]).indexOf(area)<0)a.push(area);
+ b.also=a;
+ save(); render(); refreshDetail();
+ toast(a.indexOf(area)>=0?AREAS[area][0]+" added to this block \u2014 logged time will credit both":"Removed "+AREAS[area][0],3000);
+}
+function saveReal(b,txt){
+ if(!b)return;
+ const t=String(txt||"").slice(0,2000).trim();
+ if(t)b.real=t;else delete b.real;
+ save();
+}
+function openGoal(b){
+ if(!b)return;
+ const a=blockArea(b),lw=weekLog(),tg=weekTargets();
+ const logged=(lw.areas&&lw.areas[a])||0,tgt=tg[a]||AREAS[a][1];
+ const pct=Math.min(100,Math.round(logged/tgt*100));
+ const extra=(b.also||[]).map(x=>AREAS[x]?AREAS[x][0]:"").filter(Boolean);
+ $("gdh").innerHTML=`<b>${esc(AREAS[a][0])}</b><small>${esc(b.title)} · ${fmt(b.start)}–${fmt(b.end)}</small>`;
+ $("gdb").innerHTML=`<div class="g-own">This block counts toward <b>${esc(AREAS[a][0])}</b>${extra.length?" and <b>"+extra.map(esc).join(", ")+"</b>":""}.</div>`
+  +`<div class="bd-sec">The goal</div><p class="g-goal">${esc(GOALS[a]||"")}</p>`
+  +`<div class="bd-sec">This week</div>`
+  +`<div class="g-bar"><i style="width:${pct}%"></i></div>`
+  +`<p class="sub">${hrs(logged)} logged of ${hrs(tgt)} · ${pct}%</p>`
+  +`<div class="btns"><button type="button" id="gdTargets">All seven areas</button><button type="button" id="gdClose">Close</button></div>`;
+ if(!$("gd").open)$("gd").showModal();
 }
 function refreshDetail(){
  const b=detailBlock();
@@ -2903,7 +2969,13 @@ function statusBar(b){
  curId=b.id;
  const opts=[["Planned",""],["Done","✓ "],["Partly","◐ "],["Missed","✕ "]];
  return `<div class="bd-sec">Status</div><div class="seg">${opts.map(([s,mk])=>`<button data-s="${s}" class="${b.status===s?"pri":""}">${mk}${s}</button>`).join("")}</div>`
-  +(b.status==="Partly"?`<div class="bd-sec">How much did you actually do?</div><div class="seg pmins-bd">${pmChoices(bPlanned(b)).map(m=>`<button data-bm="${m}" class="${bActual(b)===m?"pri":""}">${m} min</button>`).join("")}</div>`:"");
+  +(b.status==="Partly"?`<div class="bd-sec">How much did you actually do?</div><div class="seg pmins-bd">${pmChoices(bPlanned(b)).map(m=>`<button data-bm="${m}" class="${bActual(b)===m?"pri":""}">${m} min</button>`).join("")}</div>`
+   +`<div class="min-free"><label for="bdMins">or type it</label><input type="number" id="bdMins" data-bmins min="0" max="${bPlanned(b)}" step="5" inputmode="numeric" value="${bActual(b)}"><span class="sub">of ${bPlanned(b)} min</span></div>`:"")
+ +`<div class="bd-sec bd-also-h"><b>Also counts toward</b><small class="sub">tap any extra area this block served</small></div>`
+ +`<div class="also-wrap">${alsoChips(b)}</div>`
+ +`<div class="bd-sec bd-real-h"><b>What actually happened</b><small class="sub">reality, not the plan</small></div>`
+ +`<textarea id="bdReal" class="bd-real" rows="2" maxlength="2000" placeholder="e.g. 25 min then a call came — finished the rest after dinner">${esc(b.real||"")}</textarea>`
+ +`<div class="btns bd-tools"><button type="button" id="bdGoal">Check goal →</button><button type="button" id="bdExportOne">Export this block</button></div>`;
 }
 let doneUndo=null,undoTimer;
 /* ---- v39: actual minutes ---- */
@@ -3025,6 +3097,49 @@ $("bdb").addEventListener("click",e=>{
  try{playDoneSound(0.55)}catch(e){}
  refreshDetail();
 });
+$("bdb").addEventListener("click",e=>{
+ const chip=e.target.closest("[data-also]");if(!chip)return;
+ const b=detailBlock();if(!b)return;
+ toggleAlso(b,chip.dataset.also);
+});
+$("bdb").addEventListener("change",e=>{
+ if(e.target.id!=="bdMins")return;
+ const b=detailBlock();if(!b)return;
+ let v=Number(e.target.value);
+ if(!isFinite(v))v=0;
+ v=Math.max(0,Math.min(Math.round(v),bPlanned(b)));
+ e.target.value=v;
+ setBlockStatus(b,"Partly",detailDate,v);
+ try{playDoneSound(0.55)}catch(x){}
+ refreshDetail();
+ toast("Logged "+v+" of "+bPlanned(b)+" min",2500);
+});
+$("bdb").addEventListener("input",e=>{
+ if(e.target.id!=="bdReal")return;
+ const b=detailBlock();if(!b)return;
+ clearTimeout(window.__realT);
+ window.__realT=setTimeout(function(){saveReal(b,e.target.value)},400);
+});
+$("bdb").addEventListener("click",e=>{
+ if(e.target.closest("#bdGoal")){openGoal(detailBlock());return}
+ if(e.target.closest("#bdExportOne")){exportOneBlock(detailBlock());return}
+});
+document.addEventListener("click",e=>{
+ if(e.target.closest("#gdClose")){$("gd").close();return}
+ if(e.target.closest("#gdTargets")){$("gd").close();try{openTargets()}catch(x){}return}
+});
+function exportOneBlock(b){
+ if(!b)return;
+ const a=blockArea(b);
+ const row={day:FULLD[b.day],date:b.date||detailDate||"",start:fmt(b.start),end:fmt(b.end),
+  title:b.title,area:AREAS[a][0],also:(b.also||[]).map(x=>AREAS[x]?AREAS[x][0]:x),
+  status:b.status,plannedMin:bPlanned(b),actualMin:bActual(b),
+  planNotes:(b.notes||[]).map(n=>n.t||n.text||"").filter(Boolean),
+  reality:b.real||""};
+ downloadCSV("block-"+fmt(b.start).replace(":","")+"-"+String(b.title).replace(/[^a-z0-9]+/gi,"-").slice(0,30).toLowerCase()+".csv",
+  [["Day","Date","Start","End","Title","Area","Also","Status","Planned_Min","Actual_Min","Plan_Notes","Reality_Note"],
+   [row.day,row.date,row.start,row.end,row.title,row.area,row.also.join(" + "),row.status,row.plannedMin,row.actualMin,row.planNotes.join(" | "),row.reality]]);
+}
 $("bde").onclick=()=>{const b=blocks.find(x=>x.id==curId);if(b){$("bd").close();openEdit(b)}};
 document.addEventListener("click",e=>{
  if(e.target.closest("#bmv")){e.preventDefault();offerMove(blocks.find(x=>x.id===curId));return}
@@ -3418,7 +3533,7 @@ function openFromLink(){
 if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js").catch(()=>{})}
 if(hasPush()&&Notification.permission=="granted"){$("bnot").textContent="🔔 On";$("btest").style.display=""}
 window.addEventListener("storage",e=>{if(e.key==KEY){blocks=load();render()}if(e.key==HIST_KEY){history=loadHistory();renderCalendar()}});
-window.APP_BUILD="v62";
+window.APP_BUILD="v63";
 /* v47: the chip is the version he checks on his phone - keep it tied to the build, never typed by hand */
 (function(){function st(){var e=document.getElementById("bv");if(e)e.textContent=window.APP_BUILD;}
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",st);else st();})();
