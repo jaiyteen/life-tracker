@@ -355,8 +355,7 @@ dialog{padding:20px;border-radius:16px;box-shadow:0 20px 48px #0002}
 .set-group:first-of-type{border-top:0}
 .set-group h3{margin:0 0 4px;font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:var(--mu)}
 .set-group>.sub{margin:0 0 8px;max-width:52ch}
-.set-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 2px;border-bottom:1px solid rgba(255,255,255,.14)}
-:root[data-theme="light"] .set-row{border-bottom:1px solid rgba(20,40,60,.14)}
+.set-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 2px;border-bottom:1px solid var(--ln2)}
 .set-group .set-row:last-child{border-bottom:0}
 .set-group .set-row b{font-size:13.5px;letter-spacing:.1px}
 .set-group h3{margin:22px 0 4px;padding-bottom:6px;border-bottom:2px solid rgba(63,178,127,.55);font-size:12px;text-transform:uppercase;letter-spacing:.09em}
@@ -652,12 +651,20 @@ body[data-sec="schedule"] .nowpin.on{display:inline-flex}
 .bd-sec{margin:12px 0 4px}
 .bd-tools{margin-top:10px}
 .min-free{display:flex;align-items:center;gap:8px;margin:8px 0 2px;font-size:13px}
-.min-free input{width:84px;font:inherit;padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.06);color:var(--fg,#eee);text-align:center}
+.min-free input{width:84px;font:inherit;font-size:13px;padding:8px;border-radius:8px;border:1px solid var(--ln2);background:var(--bg);color:var(--tx);text-align:center}
 .bd-tools{margin-top:12px}
 .g-own{margin:8px 0;font-size:13px}
 .g-goal{font-size:14px;line-height:1.5;margin:4px 0 10px}
-.g-bar{height:10px;border-radius:6px;background:rgba(255,255,255,.12);overflow:hidden}
-.wt-row{padding:0 0 10px;margin:0 0 12px;border-bottom:1px solid rgba(255,255,255,.14)}
+.g-bar{height:10px;border-radius:6px;background:rgba(255,255,255,.16);overflow:hidden;margin:4px 0 6px}
+:root[data-theme="light"] .g-bar{background:rgba(20,40,60,.18)}
+.wr-season{font-size:11px;margin:2px 0 6px;opacity:.8}
+.g-sec{padding:0 0 8px;margin:0 0 10px;border-bottom:1px solid var(--ln2)}
+.g-sec:last-of-type{border-bottom:0}
+.wt-bar{height:8px;border-radius:99px;background:rgba(255,255,255,.16);overflow:hidden}
+:root[data-theme="light"] .wt-bar{background:rgba(20,40,60,.18)}
+.wt-bar i{display:block;height:100%}
+.wt-row{padding:0 0 10px;margin:0 0 12px;border-bottom:1px solid var(--ln2)}
+.wt-counters{border-top:1px solid var(--ln2);padding-top:10px;margin-top:4px}
 :root[data-theme="light"] .wt-row{border-bottom:1px solid rgba(20,40,60,.14)}
 .wt-row:last-of-type{border-bottom:0}
 .cfm{max-width:min(92vw,460px)}
@@ -676,7 +683,7 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
 </script></head>
 <body data-sec="schedule"><canvas id="confettiCanvas"></canvas><button type="button" id="rdFab" class="rd-fab" aria-label="Open the reading challenge" hidden><svg viewBox="0 0 56 56" aria-hidden="true"><circle class="rd-ring-bg" cx="28" cy="28" r="25"/><circle class="rd-ring" id="rdRing" cx="28" cy="28" r="25" stroke-dasharray="157" stroke-dashoffset="157"/></svg><span id="rdFabGlyph" aria-hidden="true">▭</span><i class="rd-dot" id="rdDot" hidden aria-hidden="true"></i></button><div class="wrap">
 <div class="topbar"><header class="top">
- <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Schedule <span id="bv" class="sub" title="App version">v67</span></div>
+ <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Schedule <span id="bv" class="sub" title="App version">v69</span></div>
  <div class="top-actions">
   <span id="net" role="status" style="display:none">Offline</span>
   
@@ -2559,11 +2566,11 @@ function openGoal(b){
  const pct=Math.min(100,Math.round(logged/tgt*100));
  const extra=(b.also||[]).map(x=>AREAS[x]?AREAS[x][0]:"").filter(Boolean);
  $("gdh").innerHTML=`<b>${esc(AREAS[a][0])}</b><small>${esc(b.title)} · ${fmt(b.start)}–${fmt(b.end)}</small>`;
- $("gdb").innerHTML=`<div class="g-own">This block counts toward <b>${esc(AREAS[a][0])}</b>${extra.length?" and <b>"+extra.map(esc).join(", ")+"</b>":""}.</div>`
-  +`<div class="bd-sec">The goal</div><p class="g-goal">${esc(GOALS[a]||"")}</p>`
-  +`<div class="bd-sec">This week</div>`
+ $("gdb").innerHTML=`<div class="g-own g-sec">This block counts toward <b>${esc(AREAS[a][0])}</b>${extra.length?" and <b>"+extra.map(esc).join(", ")+"</b>":""}.</div>`
+  +`<div class="g-sec"><div class="bd-sec" style="margin-top:0">The goal</div><p class="g-goal">${esc(GOALS[a]||"")}</p></div>`
+  +`<div class="g-sec"><div class="bd-sec" style="margin-top:0">This week</div>`
   +`<div class="g-bar"><i style="width:${pct}%"></i></div>`
-  +`<p class="sub">${hrs(logged)} logged of ${hrs(tgt)} · ${pct}%</p>`
+  +`<p class="sub" style="margin:0">${hrs(logged)} logged of ${hrs(tgt)} · ${pct}%</p></div>`
   +`<div class="btns"><button type="button" id="gdTargets">All seven areas</button><button type="button" id="gdClose">Close</button></div>`;
  if(!$("gd").open)$("gd").showModal();
 }
@@ -2575,9 +2582,10 @@ function openAreaGoal(a){
  const mine=blocks.filter(b=>blockArea(b)===a||(b.also||[]).indexOf(a)>=0);
  const done=mine.filter(b=>b.status==="Done"||b.status==="Partly").length;
  $("gdh").innerHTML=`<b>${esc(AREAS[a][0])}</b><small>${mine.length} blocks this week · ${done} logged</small>`;
- $("gdb").innerHTML=`<div class="bd-sec">The goal</div><p class="g-goal">${esc(GOALS[a]||"")}</p>`
-  +`<div class="bd-sec">This week</div><div class="g-bar"><i style="width:${pct}%"></i></div>`
-  +`<p class="sub">${hrs(logged)} logged of ${hrs(tgt)} · ${pct}%</p>`
+ $("gdb").innerHTML=`<div class="g-sec"><div class="bd-sec" style="margin-top:0">The goal</div><p class="g-goal">${esc(GOALS[a]||"")}</p></div>`
+  +`<div class="g-sec"><div class="bd-sec" style="margin-top:0">This week</div>`
+  +`<div class="g-bar"><i style="width:${pct}%"></i></div>`
+  +`<p class="sub" style="margin:0">${hrs(logged)} logged of ${hrs(tgt)} · ${pct}%</p></div>`
   +`<div class="btns"><button type="button" id="gdTargets">All seven areas</button><button type="button" id="gdClose">Close</button></div>`;
  if(!$("gd").open)$("gd").showModal();
 }
@@ -2953,10 +2961,10 @@ function openTargets(){
   const name=AREAS[a][0], t=weekTargets()[a]||0, got=log.areas[a]||0;
   const pct=t?Math.min(100,Math.round(got/t*100)):0;
   html+=`<div class="wt-row"><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px"><b>${esc(name)}</b><span style="color:#8a93a4">${(got/60).toFixed(1)}h of ${(t/60).toFixed(0)}h</span></div>
-  <div style="height:8px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden"><div style="height:100%;width:${pct}%;background:${pct>=100?"#4fd1a5":"var(--ac)"}"></div></div>
+  <div class="wt-bar"><i style="width:${pct}%;background:${pct>=100?"#4fd1a5":"var(--ac)"}"></i></div>
   <div class="sub" style="font-size:11px;margin-top:3px">${esc(GOALS[a]||"")}</div></div>`;
  });
- html+=`<div style="border-top:1px solid rgba(255,255,255,.1);padding-top:10px;margin-top:4px">
+ html+=`<div class="wt-counters">
  <div style="display:flex;justify-content:space-between;font-size:13px"><b>AI training</b><span style="color:#8a93a4">${(log.sub.ai/60).toFixed(1)}h of ${(weekTargets().ai?weekTargets().ai/60:6.25).toFixed(1)}h</span></div>
  <div style="display:flex;justify-content:space-between;font-size:13px;margin-top:6px"><b>Operation Read 20</b><span style="color:#8a93a4">${(log.sub.read/60).toFixed(1)}h of ${(weekTargets().read?weekTargets().read/60:5.25).toFixed(1)}h</span></div>
  <div class="sub" style="font-size:11px;margin-top:6px">These two live inside Skills &amp; Earning and Personal Development - they do not get their own area.</div></div>`;
@@ -3232,9 +3240,31 @@ $("bdd").onclick=()=>{const t=$("bdd");if(!delArm){delArm=true;t.textContent="Ta
 function historyInThisSeason(h){
  if(!h)return false;
  const s=h.season||"";
- if(!s)return true;                     /* snapshots from before v66 carry no season - keep them */
+ if(!s)return false;                    /* v68: unclaimed days no longer leak into every season */
  const cur=activeSeason()||"";
  return !cur||s===cur;
+}
+/* v68: days archived before seasons stored a name carry no season. Rather than guess, match the
+   day's own block titles against each season's week - a logged Break day matches Break, a day of
+   lectures matches the term week. Runs once; anything unmatched stays out of the figures. */
+function migrateHistorySeasons(){
+ const S=loadSeasons(),names=Object.keys(S);
+ const need=Object.keys(history).filter(k=>history[k]&&!history[k].season);
+ if(!need.length||!names.length)return 0;
+ let fixed=0;
+ need.forEach(function(k){
+  const titles=(history[k].blocks||[]).map(b=>normText(b.title)).filter(Boolean);
+  if(!titles.length)return;
+  const scores=names.map(function(nm){
+   const pool={};(S[nm].blocks||[]).forEach(b=>pool[normText(b.title)]=1);
+   return [nm,titles.filter(t=>pool[t]).length];
+  }).sort((x,y)=>y[1]-x[1]);
+  const top=scores[0]||["",0],next=scores[1]?scores[1][1]:0;
+  /* only claim a day when one season clearly owns it - a tie stays unclaimed rather than being guessed */
+  if(top[1]>=2&&top[1]>=next+1){history[k].season=top[0];fixed++}
+ });
+ if(fixed)saveHistory();
+ return fixed;
 }
 function heatHtml(vis){
  const ti=todayIdx();
@@ -3622,7 +3652,7 @@ function openFromLink(){
 if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js").catch(()=>{})}
 if(hasPush()&&Notification.permission=="granted"){$("bnot").textContent="🔔 On";$("btest").style.display=""}
 window.addEventListener("storage",e=>{if(e.key==KEY){blocks=load();render()}if(e.key==HIST_KEY){history=loadHistory();renderCalendar()}});
-window.APP_BUILD="v67";
+window.APP_BUILD="v69";
 /* v47: the chip is the version he checks on his phone - keep it tied to the build, never typed by hand */
 (function(){function st(){var e=document.getElementById("bv");if(e)e.textContent=window.APP_BUILD;}
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",st);else st();})();
@@ -4475,6 +4505,7 @@ function renderWeeklyReview(){
  const dayName=FULLD[todayIdx()];
  el.innerHTML='<div class="card"><div class="wk-review">'+
   '<div class="wr-top"><span class="wr-big">'+pct+'%</span><span class="sub">of this week executed · '+hrs(done)+'h done · '+hrs(missed)+'h missed</span></div>'+
+  '<div class="wr-season sub">'+(activeSeason()?esc(activeSeason()):"this week")+' \u00b7 only days lived in this season count</div>'+
   '<div class="wr-bar"><i style="width:'+Math.min(100,pct)+'%"></i></div>'+
   '<div class="wr-note">'+(total?'':'Nothing logged yet this week. ')+
    (top.length?'Most missed: '+top.join(" · "):'Nothing missed so far.')+'</div>'+
@@ -4925,7 +4956,7 @@ if(typeof render==="function"){
  const renderWithReview=render;
  render=function(){const out=renderWithReview.apply(this,arguments);try{renderWeeklyReview()}catch(e){}return out};
 }
-blocks=load();history=loadHistory();ensureSeasons();autoResetStale();if(pruneDated())save();runMigrations();render();captureBackup("auto");renderWeeklyReview();autoRepairOnce();pullState();setTimeout(maybeEvening,2500);try{scheduleV27()}catch(e){}
+blocks=load();history=loadHistory();ensureSeasons();try{migrateHistorySeasons()}catch(e){}autoResetStale();if(pruneDated())save();runMigrations();render();captureBackup("auto");renderWeeklyReview();autoRepairOnce();pullState();setTimeout(maybeEvening,2500);try{scheduleV27()}catch(e){}
 </script>
 <script>
 /* ===================== v29: message button, free blocks, activities ===================== */
