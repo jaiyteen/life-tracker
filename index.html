@@ -672,6 +672,11 @@ body[data-sec="schedule"] .nowpin.on{display:inline-flex}
 .ev-area.on{background:#1e7a45;border-color:#1e7a45;color:#fff;opacity:1;font-weight:700}
 .ev-area.gap{border-style:dashed;opacity:.9}
 .ev-q{font-size:13px;margin:0 0 10px;font-weight:600}
+.ev-sec{margin:16px 0 6px;padding-top:10px;border-top:1px solid var(--ln2);font-size:11px;letter-spacing:.06em;text-transform:uppercase;color:var(--mu)}
+.ev-done .ev-state{color:var(--tx);font-weight:700}
+.ev-done .ev-acts button{font-size:12px}
+.ev-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--ln)}
+.ev-row:last-child{border-bottom:0}
 .cfm{max-width:min(92vw,460px)}
 /* v67: nothing behind an open sheet may move. */
 dialog[open]{overscroll-behavior:contain}
@@ -688,7 +693,7 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
 </script></head>
 <body data-sec="schedule"><canvas id="confettiCanvas"></canvas><button type="button" id="rdFab" class="rd-fab" aria-label="Open the reading challenge" hidden><svg viewBox="0 0 56 56" aria-hidden="true"><circle class="rd-ring-bg" cx="28" cy="28" r="25"/><circle class="rd-ring" id="rdRing" cx="28" cy="28" r="25" stroke-dasharray="157" stroke-dashoffset="157"/></svg><span id="rdFabGlyph" aria-hidden="true">▭</span><i class="rd-dot" id="rdDot" hidden aria-hidden="true"></i></button><div class="wrap">
 <div class="topbar"><header class="top">
- <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Schedule <span id="bv" class="sub" title="App version">v70</span></div>
+ <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Schedule <span id="bv" class="sub" title="App version">v71</span></div>
  <div class="top-actions">
   <span id="net" role="status" style="display:none">Offline</span>
   
@@ -3662,7 +3667,7 @@ function openFromLink(){
 if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js").catch(()=>{})}
 if(hasPush()&&Notification.permission=="granted"){$("bnot").textContent="🔔 On";$("btest").style.display=""}
 window.addEventListener("storage",e=>{if(e.key==KEY){blocks=load();render()}if(e.key==HIST_KEY){history=loadHistory();renderCalendar()}});
-window.APP_BUILD="v70";
+window.APP_BUILD="v71";
 /* v47: the chip is the version he checks on his phone - keep it tied to the build, never typed by hand */
 (function(){function st(){var e=document.getElementById("bv");if(e)e.textContent=window.APP_BUILD;}
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",st);else st();})();
@@ -4335,6 +4340,14 @@ if($("eveningList"))$("eveningList").onclick=e=>{
  const blk=blocks.find(x=>x.id===b.dataset.ev);if(!blk)return;
  if(setBlockStatus(blk,b.dataset.evS)){if(b.dataset.evS==="Done")launchConfetti();renderEvening()}
 };
+$("eveningList").addEventListener("click",e=>{
+ const u=e.target.closest("[data-ev-undo]");if(!u)return;
+ const blk=blocks.find(x=>x.id===u.dataset.evUndo);if(!blk)return;
+ setBlockStatus(blk,"Planned");
+ try{localStorage.removeItem("wat-status-stamp")}catch(err){}
+ renderEvening();
+ toast("Back to Planned \u2014 answer it again whenever",2600);
+});
 
 
 /* ===================== Backups — local, offline ===================== */
@@ -4465,6 +4478,14 @@ function eveningCandidates(){
  return blocks.filter(b=>(b.date?b.date===dk:b.day===d)&&b.end<=now&&b.status==="Planned"&&evImportant(b))
   .sort((a,b)=>a.start-b.start);
 }
+/* v71: once you answer a block it used to vanish from this list with no way back.
+   Answered blocks stay, with their state and an Undo. */
+function eveningAnswered(){
+ const d=todayIdx(),dk=todayKeyWAT();
+ return blocks.filter(b=>(b.date?b.date===dk:b.day===d)&&b.status!=="Planned"&&evImportant(b))
+  .sort((a,b)=>a.start-b.start);
+}
+const EV_LABEL={Done:"Done \u2713",Partly:"Partly \u25d0",Missed:"Missed \u2715"};
 function eveningAreas(){
  const d=todayIdx(),dk=todayKeyWAT(),out={};
  AREA_ORDER.forEach(function(a){out[a]={logged:0,planned:0,scheduled:0}});
@@ -4489,12 +4510,21 @@ function renderEvening(){
      (on?"\u2713 ":"\u25cb ")+esc(AREAS[a][0])+'</span>';
   }).join("")+'</div>'+
   '<p class="ev-q">Did you touch all these areas? '+touched+' of 7 logged today.</p>';
+ const answered=eveningAnswered();
+ const answeredHtml=answered.length?('<div class="ev-sec">Answered today \u2014 tap Undo to put one back</div>'+
+   answered.map(function(b){
+    const [hd]=splitT2(b.title);
+    const mins=(b.status==="Partly"||b.status==="Done")?(" \u00b7 "+bActual(b)+" min"):"";
+    return '<div class="ev-row ev-done"><div class="ev-t"><b>'+esc(hd)+'</b><span class="sub">'+fmt(b.start)+"\u2013"+fmt(b.end)+mins+
+      ' \u00b7 <b class="ev-state">'+(EV_LABEL[b.status]||b.status)+'</b></span></div>'+
+      '<div class="ev-acts"><button type="button" data-ev-undo="'+esc(b.id)+'">Undo</button></div></div>';
+   }).join("")):"";
  el.innerHTML=strip+(list.length?list.map(b=>{
   const [hd]=splitT2(b.title);
   return '<div class="ev-row"><div class="ev-t"><b>'+esc(hd)+'</b><span class="sub">'+fmt(b.start)+"–"+fmt(b.end)+'</span></div>'+
    '<div class="ev-acts"><button type="button" class="ok" data-ev="'+esc(b.id)+'" data-ev-s="Done">Done</button>'+
    '<button type="button" data-ev="'+esc(b.id)+'" data-ev-s="Missed">Missed</button></div></div>';
- }).join(""):'<p class="sub">Nothing left unanswered from today. Clean day.</p>');
+ }).join(""):'<p class="sub">Nothing left unanswered from today. Clean day.</p>')+answeredHtml;
  $("eveningSub").textContent=list.length?("Twenty seconds. "+list.length+" important block"+(list.length===1?"":"s")+" still unanswered."):"Twenty seconds. Nothing outstanding.";
 }
 let EV_OPEN=0;
