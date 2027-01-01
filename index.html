@@ -630,7 +630,7 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
 </script></head>
 <body data-sec="schedule"><canvas id="confettiCanvas"></canvas><button type="button" id="rdFab" class="rd-fab" aria-label="Open the reading challenge" hidden><svg viewBox="0 0 56 56" aria-hidden="true"><circle class="rd-ring-bg" cx="28" cy="28" r="25"/><circle class="rd-ring" id="rdRing" cx="28" cy="28" r="25" stroke-dasharray="157" stroke-dashoffset="157"/></svg><span id="rdFabGlyph" aria-hidden="true">▭</span><i class="rd-dot" id="rdDot" hidden aria-hidden="true"></i></button><div class="wrap">
 <div class="topbar"><header class="top">
- <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Schedule <span id="bv" class="sub" title="App version">v60</span></div>
+ <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Schedule <span id="bv" class="sub" title="App version">v61</span></div>
  <div class="top-actions">
   <span id="net" role="status" style="display:none">Offline</span>
   
@@ -731,6 +731,7 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
    <p class="sub">Backups live in this browser on this device — not on the server, not in any cloud. Export is the only copy that survives losing the phone.</p>
    <div class="set-row"><div><b>Backups</b><div class="sub">Restore an earlier copy of the week</div></div><button type="button" id="bbak">Open</button></div>
    <div class="set-row"><div><b>Tidy duplicate blocks</b><div class="sub">If a block is on the schedule more than once, merge the copies and keep every tick</div></div><button type="button" id="btidy">Tidy</button></div>
+   <div class="set-row"><div><b>Weekly targets</b><div class="sub">Seven areas, what this week has logged, and the goal behind each</div></div><button type="button" id="btargets">Open</button></div>
    <div class="set-row"><div><b>Diagnostics</b><div class="sub">If a reminder misbehaves \u2014 what this phone is really holding</div></div><button type="button" id="bdiag">Show</button></div>
    <div class="set-row"><div><b>Full backup</b><div class="sub">One file with everything \u2014 week, seasons, activities, reading. Import it in the app with Choose file.</div></div><button type="button" class="pri" id="bfull">Save file</button></div>
    <div class="set-row"><div><b>Export JSON</b><div class="sub">Open the export so you can copy it</div></div><button type="button" id="bexp">Export</button></div>
@@ -817,6 +818,13 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
  </div>
  <div class="err" id="ferr"></div>
  <div class="btns"><button class="dng" id="fdel">Delete</button><button id="fdup">Duplicate</button><button id="fcan">Cancel</button><button class="pri" id="fsave">Save</button></div>
+</dialog>
+
+<dialog id="wtd" aria-labelledby="wth">
+ <b id="wth" style="font-size:16px">Weekly targets</b>
+ <div class="sub" style="margin:6px 0">What this week has logged, area by area. Tap a bar to see the goal.</div>
+ <div id="wtbody" style="max-height:52vh;overflow:auto"></div>
+ <div class="btns"><button type="button" id="wtclose">Close</button></div>
 </dialog>
 
 <dialog id="iod" aria-labelledby="iot">
@@ -912,8 +920,35 @@ const KEY="wat-weekly-schedule-v1";
 const HIST_KEY="wat-weekly-schedule-history-v1";
 const DAYS=["Sun","Mon","Tue","Wed","Thu","Fri","Sat"];
 const FULLD=["Sunday","Monday","Tuesday","Wednesday","Thursday","Friday","Saturday"];
-const CATS={ministry:["Ministry & Prayer",52,62],class:["Classes",21,17,1],church:["Church & CBS",52,62],spiritual:["Spiritual Depth",52,62],academic:["Academic Development",21,17,1],leader:["Leadership & People",306,32],skills:["Skills, Creativity & Tech",203,24],finance:["Financial Growth",38,74],buffer:["Buffer / Meals / Transit",43,34],unexpected:["Unexpected / unplanned",8,58]};
+const CATS={ministry:["Ministry & Prayer",52,62],class:["Classes",21,17,1],church:["Church & CBS",52,62],spiritual:["Spiritual Growth",52,62],academic:["Academics",21,17,1],leader:["Leadership & People",306,32],skills:["Skills & Earning",203,24],finance:["Financial Growth",38,74],health:["Physical Health",33,72],social:["Social & Content",330,60],dev:["Personal Development",190,42],buffer:["Buffer / Meals / Transit",43,34],unexpected:["Unexpected / unplanned",8,58]};
 const CORE=["spiritual","academic","leader","skills","finance"];
+/* v61: the seven areas, with the weekly targets taken from the main-2027 week.
+   CATS stay as they are so nothing already saved has to be rewritten - areaOf maps a block
+   to its area, and a block can carry extra areas in b.also (multiple tags). */
+const AREAS={
+ spirit:["Spiritual Growth",2880],
+ academics:["Academics",1440],
+ ministry:["Ministry",1440],
+ health:["Physical Health",900],
+ skills:["Skills & Earning",720],
+ dev:["Personal Development",600],
+ social:["Social & Content",420],
+ buffer:["Rest / Buffer",0]
+};
+const AREA_OF={spiritual:"spirit",academic:"academics",class:"academics",ministry:"ministry",
+ leader:"ministry",church:"ministry",skills:"skills",finance:"skills",
+ health:"health",social:"social",dev:"dev",buffer:"buffer",unexpected:"buffer"};
+const AREA_ORDER=["spirit","academics","ministry","health","skills","dev","social"];
+const GOALS={
+ spirit:"Stay in fellowship daily - the floor is 30 minutes of personal Word and prayer, separate from ministry prep.",
+ academics:"3.47 to 4.0. Complex Analysis and Abstract Algebra first, every week, no exceptions.",
+ ministry:"Raise leaders who can reproduce: reviews, growth plans, CBS delivery, presence.",
+ health:"Protect sleep and recovery. 45 minutes of deliberate movement a week, and planned rest you do not apologise for.",
+ skills:"Ship Version 1 work: 30 minutes of AI every day, Tally build steps, and repair earning moves.",
+ dev:"Read every day, review every week - 20 books over six months, one hour of review on Sunday.",
+ social:"Stay present with people and keep creating: content, calls, follow-ups, 30 minutes at a time."
+};
+function areaOf(cat){return AREA_OF[cat]||"buffer"}
 const TAGS=["anchor","floor","buffer"];
 const FT={spiritual:"Spiritual Depth: fellowship, Bible study, meditation & prayer (30+ min, protected)",academic:"Academic: active math/CS problem-solving",leader:"Leadership: mentoring, check-ins, CIDS & application",skills:"Skills & Tech: Version 1 output (AI, design, video, Jaiy.writes / Perspective)",finance:"Financial Growth: Wealth Plan, finance study, sales, repair execution"};
 let blocks=[],history={},fCat=null,fDay="3",full=false,edId=null,rst=false,fit=true,selId=null,CW=40,rz,section="schedule",timeline=false,scheduleWeek=null;
@@ -2790,6 +2825,26 @@ $("fdel").onclick=()=>{blocks=blocks.filter(b=>b.id!=edId);save();render();$("dl
 $("iochoose").onclick=openIOFile;
 if($("bfull"))$("bfull").onclick=saveFullBackup;
 if($("bdiag"))$("bdiag").onclick=function(){openIO("diag")};
+if($("wtclose"))$("wtclose").onclick=function(){$("wtd").close()};
+function openTargets(){
+ const log=weekLog();
+ let html="";
+ AREA_ORDER.forEach(function(a){
+  const name=AREAS[a][0], t=weekTargets()[a]||0, got=log.areas[a]||0;
+  const pct=t?Math.min(100,Math.round(got/t*100)):0;
+  html+=`<div style="margin:0 0 12px"><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px"><b>${esc(name)}</b><span style="color:#8a93a4">${(got/60).toFixed(1)}h of ${(t/60).toFixed(0)}h</span></div>
+  <div style="height:8px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden"><div style="height:100%;width:${pct}%;background:${pct>=100?"#4fd1a5":"var(--ac)"}"></div></div>
+  <div class="sub" style="font-size:11px;margin-top:3px">${esc(GOALS[a]||"")}</div></div>`;
+ });
+ html+=`<div style="border-top:1px solid rgba(255,255,255,.1);padding-top:10px;margin-top:4px">
+ <div style="display:flex;justify-content:space-between;font-size:13px"><b>AI training</b><span style="color:#8a93a4">${(log.sub.ai/60).toFixed(1)}h of ${(weekTargets().ai?weekTargets().ai/60:6.25).toFixed(1)}h</span></div>
+ <div style="display:flex;justify-content:space-between;font-size:13px;margin-top:6px"><b>Operation Read 20</b><span style="color:#8a93a4">${(log.sub.read/60).toFixed(1)}h of ${(weekTargets().read?weekTargets().read/60:5.25).toFixed(1)}h</span></div>
+ <div class="sub" style="font-size:11px;margin-top:6px">These two live inside Skills &amp; Earning and Personal Development - they do not get their own area.</div></div>`;
+ $("wtbody").innerHTML=html;
+ $("wtd").showModal();
+}
+if($("wtclose")){/* wired above */}
+if($("btargets"))$("btargets").onclick=openTargets;
 if($("btidy"))$("btidy").onclick=function(){tidyDuplicates()};
 if($("iofileinput"))$("iofileinput").onchange=handleIOFile;
 $("iosave").onclick=saveIOFile;
@@ -2890,6 +2945,39 @@ function setBlockStatus(b,status,date,mins){
  save();
  render();
  return true;
+}
+/* v61: what the week has actually logged, area by area. Derived, never accumulated -
+   so undoing a tick takes the minutes straight back off. */
+function weekStartKey(){try{return weekRange().start}catch(e){return todayKeyWAT()}}
+function isAIBlock(b){return /\bai\b|artificial intelligence|intensive|tally/i.test(String(b.title||""))}
+function isReadBlock(b){return /reading|book challenge|operation read|read a book/i.test(String(b.title||""))}
+function weekLog(){
+ const out={};AREA_ORDER.forEach(a=>out[a]=0);
+ const sub={ai:0,read:0};
+ try{
+  blocks.forEach(function(b){
+   if(b.status!=="Done"&&b.status!=="Partly")return;
+   if(b.reviewAction)return;
+   const m=bActual(b);
+   if(!m)return;
+   const seen={};
+   const areas=[areaOf(b.cat)].concat((b.also||[]).map(function(x){return AREA_OF[x]||x}));
+   areas.forEach(function(a){if(!AREAS[a]||a==="buffer")return;if(seen[a])return;seen[a]=1;out[a]=(out[a]||0)+m});
+   if(isAIBlock(b))sub.ai+=m;
+   if(isReadBlock(b))sub.read+=m;
+  });
+ }catch(e){}
+ return {areas:out,sub:sub};
+}
+function weekTargets(){
+ try{const raw=JSON.parse(localStorage.getItem("wat-targets-v1")||"null");
+  if(raw&&typeof raw==="object")return Object.assign({},Object.fromEntries(AREA_ORDER.map(a=>[a,AREAS[a][1]])),raw);
+ }catch(e){}
+ return Object.fromEntries(AREA_ORDER.map(a=>[a,AREAS[a][1]]));
+}
+function targetPct(a){
+ const t=weekTargets()[a]||0, l=weekLog().areas[a]||0;
+ return t?Math.min(100,Math.round(l/t*100)):0;
 }
 function dismissDoneUndo(){
  clearTimeout(undoTimer);
@@ -3329,7 +3417,7 @@ function openFromLink(){
 if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js").catch(()=>{})}
 if(hasPush()&&Notification.permission=="granted"){$("bnot").textContent="🔔 On";$("btest").style.display=""}
 window.addEventListener("storage",e=>{if(e.key==KEY){blocks=load();render()}if(e.key==HIST_KEY){history=loadHistory();renderCalendar()}});
-window.APP_BUILD="v60";
+window.APP_BUILD="v61";
 /* v47: the chip is the version he checks on his phone - keep it tied to the build, never typed by hand */
 (function(){function st(){var e=document.getElementById("bv");if(e)e.textContent=window.APP_BUILD;}
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",st);else st();})();
