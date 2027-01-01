@@ -630,7 +630,7 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
 </script></head>
 <body data-sec="schedule"><canvas id="confettiCanvas"></canvas><button type="button" id="rdFab" class="rd-fab" aria-label="Open the reading challenge" hidden><svg viewBox="0 0 56 56" aria-hidden="true"><circle class="rd-ring-bg" cx="28" cy="28" r="25"/><circle class="rd-ring" id="rdRing" cx="28" cy="28" r="25" stroke-dasharray="157" stroke-dashoffset="157"/></svg><span id="rdFabGlyph" aria-hidden="true">▭</span><i class="rd-dot" id="rdDot" hidden aria-hidden="true"></i></button><div class="wrap">
 <div class="topbar"><header class="top">
- <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Schedule <span id="bv" class="sub" title="App version">v59</span></div>
+ <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Schedule <span id="bv" class="sub" title="App version">v60</span></div>
  <div class="top-actions">
   <span id="net" role="status" style="display:none">Offline</span>
   
@@ -2209,6 +2209,16 @@ function buildDiag(){
  const sharers=Object.keys(byStart).filter(function(k){return byStart[k].length>1});
  L.push("start times shared by more than one block: "+sharers.length+
    (sharers.length?" -> "+sharers.slice(0,3).map(function(k){return k+" = "+byStart[k].join(" + ")}).join(" ; "):""));
+ // looser than "duplicate blocks": same day, same start, same name - the pairs that
+ // arrive together and read like one reminder repeated
+ const loose={};
+ blocks.forEach(function(b){
+  if(b.date)return;
+  const k=(b.day||0)+"|"+(b.start||0)+"|"+String(b.title||"").trim().toLowerCase();
+  (loose[k]=loose[k]||[]).push(String(b.title||"").slice(0,22));
+ });
+ const loosen=Object.keys(loose).filter(function(k){return loose[k].length>1});
+ L.push("same day + time + name: "+loosen.length+(loosen.length?" -> "+loosen.slice(0,4).map(function(k){return k.replace(/\|/g," ")+" x"+loose[k].length}).join(" ; "):""));
  const rl=reminderList();
  const rs={};
  rl.forEach(function(r){const k=String(r.title).slice(0,24)+"@"+r.at;rs[k]=(rs[k]||0)+1});
@@ -2218,8 +2228,8 @@ function buildDiag(){
  try{if(window.Native&&window.Native.lastPosts)posts=JSON.parse(window.Native.lastPosts()||"[]")}catch(e){posts=null}
  if(posts&&posts.length){
   L.push("last notifications the phone posted:");
-  posts.slice(-10).reverse().forEach(function(p){
-   L.push("   "+p.posted+"  alarm "+p.when+"  "+String(p.title||"").slice(0,26)+(p.blocked?"   [blocked as a repeat]":""));
+  posts.slice(-12).reverse().forEach(function(p){
+   L.push("   "+p.posted+"  alarm "+p.when+"  "+String(p.title||"").slice(0,26)+(p.blocked?"   [dropped: "+(p.why||"repeat")+"]":""));
   });
  }else if(posts){
   L.push("last notifications: none recorded yet");
@@ -3319,7 +3329,7 @@ function openFromLink(){
 if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js").catch(()=>{})}
 if(hasPush()&&Notification.permission=="granted"){$("bnot").textContent="🔔 On";$("btest").style.display=""}
 window.addEventListener("storage",e=>{if(e.key==KEY){blocks=load();render()}if(e.key==HIST_KEY){history=loadHistory();renderCalendar()}});
-window.APP_BUILD="v59";
+window.APP_BUILD="v60";
 /* v47: the chip is the version he checks on his phone - keep it tied to the build, never typed by hand */
 (function(){function st(){var e=document.getElementById("bv");if(e)e.textContent=window.APP_BUILD;}
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",st);else st();})();
