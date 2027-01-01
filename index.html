@@ -626,7 +626,7 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
 </script></head>
 <body data-sec="schedule"><canvas id="confettiCanvas"></canvas><button type="button" id="rdFab" class="rd-fab" aria-label="Open the reading challenge" hidden><svg viewBox="0 0 56 56" aria-hidden="true"><circle class="rd-ring-bg" cx="28" cy="28" r="25"/><circle class="rd-ring" id="rdRing" cx="28" cy="28" r="25" stroke-dasharray="157" stroke-dashoffset="157"/></svg><span id="rdFabGlyph" aria-hidden="true">▭</span><i class="rd-dot" id="rdDot" hidden aria-hidden="true"></i></button><div class="wrap">
 <div class="topbar"><header class="top">
- <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Schedule <span id="bv" class="sub" title="App version">v56</span></div>
+ <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Schedule <span id="bv" class="sub" title="App version">v57</span></div>
  <div class="top-actions">
   <span id="net" role="status" style="display:none">Offline</span>
   
@@ -726,6 +726,7 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
    <h3>Data</h3>
    <p class="sub">Backups live in this browser on this device — not on the server, not in any cloud. Export is the only copy that survives losing the phone.</p>
    <div class="set-row"><div><b>Backups</b><div class="sub">Restore an earlier copy of the week</div></div><button type="button" id="bbak">Open</button></div>
+   <div class="set-row"><div><b>Tidy duplicate blocks</b><div class="sub">If a block is on the schedule more than once, merge the copies and keep every tick</div></div><button type="button" id="btidy">Tidy</button></div>
    <div class="set-row"><div><b>Diagnostics</b><div class="sub">If a reminder misbehaves \u2014 what this phone is really holding</div></div><button type="button" id="bdiag">Show</button></div>
    <div class="set-row"><div><b>Full backup</b><div class="sub">One file with everything \u2014 week, seasons, activities, reading. Import it in the app with Choose file.</div></div><button type="button" class="pri" id="bfull">Save file</button></div>
    <div class="set-row"><div><b>Export JSON</b><div class="sub">Open the export so you can copy it</div></div><button type="button" id="bexp">Export</button></div>
@@ -2129,6 +2130,49 @@ function saveIOFile(){
   toast("Saved "+name,2600);
  }catch(e){toast("Could not save the file \u2014 use Copy",2600)}
 }
+/* v57: three copies of one block each need their own alarm. This merges them. */
+function blockKey(b){
+ return [b.day,b.start,b.end,String(b.title||"").trim().toLowerCase(),b.cat||"",b.date||""].join("|");
+}
+function findDuplicates(){
+ const seen={},out=[];
+ blocks.forEach(function(b){
+  const k=blockKey(b);
+  if(seen[k]){out.push({keep:seen[k],drop:b})}else{seen[k]=b}
+ });
+ return out;
+}
+function tidyDuplicates(){
+ const d=findDuplicates();
+ if(!d.length){toast("No duplicate blocks \u2014 the week is clean",2600);return 0}
+ let removed=0;
+ d.forEach(function(p){
+  const keep=p.keep,drop=p.drop;
+  try{
+   if(drop.done&&!keep.done)keep.done=true;                       /* keep every tick */
+   if(drop.status&&(!keep.status||keep.status==="Planned"))keep.status=drop.status;
+   const notes=drop.notes||[];                                     /* keep every note */
+   if(notes.length){
+    keep.notes=keep.notes||[];
+    const have={};
+    keep.notes.forEach(function(n){have[String(n.t||"").trim().toLowerCase()]=1});
+    notes.forEach(function(n){
+     const k=String(n.t||"").trim().toLowerCase();
+     if(!have[k]){keep.notes.push(n);have[k]=1}
+    });
+   }
+  }catch(e){}
+ });
+ /* remove the exact copies, not "everything with that id" - two copies can share an id,
+    and filtering by id would then delete the one we meant to keep. */
+ const gone=[];
+ d.forEach(function(p){gone.push(p.drop);removed++});
+ blocks=blocks.filter(function(b){return gone.indexOf(b)<0});
+ save();
+ render();
+ toast("Merged "+removed+" duplicate block"+(removed===1?"":"s")+" \u2014 ticks kept",3200);
+ return removed;
+}
 function diagTime(ms){
  try{return new Date(ms).toLocaleTimeString("en-NG",{hour:"numeric",minute:"2-digit",timeZone:"Africa/Lagos"})}catch(e){return String(ms)}
 }
@@ -2716,6 +2760,7 @@ $("fdel").onclick=()=>{blocks=blocks.filter(b=>b.id!=edId);save();render();$("dl
 $("iochoose").onclick=openIOFile;
 if($("bfull"))$("bfull").onclick=saveFullBackup;
 if($("bdiag"))$("bdiag").onclick=function(){openIO("diag")};
+if($("btidy"))$("btidy").onclick=function(){tidyDuplicates()};
 if($("iofileinput"))$("iofileinput").onchange=handleIOFile;
 $("iosave").onclick=saveIOFile;
 $("ioclose").onclick=()=>$("iod").close();$("bdx").onclick=()=>$("bd").close();$("bd").addEventListener("click",e=>{if(e.target.id=="bd")$("bd").close()});$("ioapply").onclick=doImport;
@@ -3254,7 +3299,7 @@ function openFromLink(){
 if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js").catch(()=>{})}
 if(hasPush()&&Notification.permission=="granted"){$("bnot").textContent="🔔 On";$("btest").style.display=""}
 window.addEventListener("storage",e=>{if(e.key==KEY){blocks=load();render()}if(e.key==HIST_KEY){history=loadHistory();renderCalendar()}});
-window.APP_BUILD="v56";
+window.APP_BUILD="v57";
 /* v47: the chip is the version he checks on his phone - keep it tied to the build, never typed by hand */
 (function(){function st(){var e=document.getElementById("bv");if(e)e.textContent=window.APP_BUILD;}
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",st);else st();})();
@@ -4585,8 +4630,11 @@ function reminderList(){
        The web layer used to shift times itself on every render (and once as "now + 45s"),
        which is what left extra alarms behind. One source of truth now: the block start. */
     const sig=String(b.id)+"@"+at;
-    if(seen[sig])return;
-    seen[sig]=1;
+    /* v57: also collapse by name+time. Three copies of one block have three ids, so the
+       id-only guard let all three through - and the phone showed three notifications. */
+    const sig2=String(b.title).trim().toLowerCase()+"@"+at;
+    if(seen[sig]||seen[sig2])return;
+    seen[sig]=1;seen[sig2]=1;
     out.push({id:String(b.id),title:String(b.title).slice(0,90),at:at,leadPref:lead,start:at,lead:0});
    });
   }
