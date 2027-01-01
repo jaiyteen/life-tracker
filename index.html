@@ -648,6 +648,12 @@ body[data-sec="schedule"] .nowpin.on{display:inline-flex}
 .g-own{margin:8px 0;font-size:13px}
 .g-goal{font-size:14px;line-height:1.5;margin:4px 0 10px}
 .g-bar{height:10px;border-radius:6px;background:rgba(255,255,255,.12);overflow:hidden}
+.wt-row{padding:0 0 10px;margin:0 0 12px;border-bottom:1px solid rgba(255,255,255,.14)}
+:root[data-theme="light"] .wt-row{border-bottom:1px solid rgba(20,40,60,.14)}
+.wt-row:last-of-type{border-bottom:0}
+.cfm{max-width:min(92vw,460px)}
+.cfm #cfmH{font-size:16px}
+.cfm .sub{display:block;margin:8px 0 4px;line-height:1.45;white-space:pre-line}
 .g-bar i{display:block;height:100%;background:linear-gradient(90deg,#3fb27f,#7ad3a8)}
 </style>
 <script>/* apply the saved theme before the first paint so there is no flash */
@@ -657,7 +663,7 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
 </script></head>
 <body data-sec="schedule"><canvas id="confettiCanvas"></canvas><button type="button" id="rdFab" class="rd-fab" aria-label="Open the reading challenge" hidden><svg viewBox="0 0 56 56" aria-hidden="true"><circle class="rd-ring-bg" cx="28" cy="28" r="25"/><circle class="rd-ring" id="rdRing" cx="28" cy="28" r="25" stroke-dasharray="157" stroke-dashoffset="157"/></svg><span id="rdFabGlyph" aria-hidden="true">▭</span><i class="rd-dot" id="rdDot" hidden aria-hidden="true"></i></button><div class="wrap">
 <div class="topbar"><header class="top">
- <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Schedule <span id="bv" class="sub" title="App version">v65</span></div>
+ <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Schedule <span id="bv" class="sub" title="App version">v66</span></div>
  <div class="top-actions">
   <span id="net" role="status" style="display:none">Offline</span>
   
@@ -822,6 +828,12 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
 </main>
 </div>
 
+<dialog id="cfm" aria-labelledby="cfmH" class="cfm">
+ <b id="cfmH">Are you sure?</b>
+ <p class="sub" id="cfmB"></p>
+ <div class="btns"><button type="button" id="cfmNo">Cancel</button><button type="button" id="cfmYes" class="pri">Continue</button></div>
+</dialog>
+
 <dialog id="dlg" aria-labelledby="dt">
  <b id="dt" style="font-size:16px">Block</b>
  <div class="fr"><label for="f_t">Title</label><input type="text" id="f_t">
@@ -901,7 +913,7 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
 </dialog>
 <dialog id="seasonsDialog" aria-labelledby="seasonsTitle">
  <h2 id="seasonsTitle">Seasons</h2>
- <p class="sub">Two weeks to switch between: <b>Main</b> and <b>Break</b>. Preview either, edit a draft of the one you are not in, and switch when you mean it. History and notes are never touched.</p>
+ <p class="sub">Three weeks to switch between: <b>Main</b>, <b>Break</b> and <b>main-2027</b>. Preview either, edit a draft of the one you are not in, and switch when you mean it. History and notes are never touched.</p>
  <div id="seasonsList" class="season-list"></div>
  <div class="fr" style="margin-top:14px">
   <label for="seasonName">Name it</label>
@@ -1755,13 +1767,14 @@ function recordDateSnapshot(dk){
  const dayIdx=new Date(dk+"T12:00:00").getDay();
  const dayBlocks=blocksOnDate(dk,dayIdx).map(b=>({
   id:b.id,day:b.day,title:b.title,cat:b.cat,tag:b.tag,status:b.status||"Planned",start:b.start,end:b.end,
-  prop:b.prop,date:b.date,mv:b.mv,link:b.link,notes:(b.notes||[]).map(n=>({...n}))
+  prop:b.prop,date:b.date,mv:b.mv,link:b.link,also:(b.also||[]).slice(),real:b.real,actMins:b.actMins,
+  notes:(b.notes||[]).map(n=>({...n}))
  }));
  const doneMins=dayBlocks.reduce((s,b)=>s+bActual(b),0);
  const missedMins=dayBlocks.reduce((s,b)=>s+bAmber(b),0);
  const plannedMins=dayBlocks.reduce((s,b)=>s+bPlanned(b),0);
  const floorsMet=CORE.filter(c=>dayBlocks.filter(b=>b.cat==c).reduce((s,b)=>s+bActual(b),0)>=30).length;
- history[dk]={date:dk,dayName:FULLD[dayIdx],updatedAt:now.toISOString(),doneMins,missedMins,plannedMins,floorsMet,blocks:dayBlocks};
+ history[dk]={date:dk,dayName:FULLD[dayIdx],updatedAt:now.toISOString(),doneMins,missedMins,plannedMins,floorsMet,season:activeSeason()||"",blocks:dayBlocks};
  saveHistory();
 }
 
@@ -2926,7 +2939,7 @@ function openTargets(){
  AREA_ORDER.forEach(function(a){
   const name=AREAS[a][0], t=weekTargets()[a]||0, got=log.areas[a]||0;
   const pct=t?Math.min(100,Math.round(got/t*100)):0;
-  html+=`<div style="margin:0 0 12px"><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px"><b>${esc(name)}</b><span style="color:#8a93a4">${(got/60).toFixed(1)}h of ${(t/60).toFixed(0)}h</span></div>
+  html+=`<div class="wt-row"><div style="display:flex;justify-content:space-between;font-size:13px;margin-bottom:4px"><b>${esc(name)}</b><span style="color:#8a93a4">${(got/60).toFixed(1)}h of ${(t/60).toFixed(0)}h</span></div>
   <div style="height:8px;border-radius:99px;background:rgba(255,255,255,.08);overflow:hidden"><div style="height:100%;width:${pct}%;background:${pct>=100?"#4fd1a5":"var(--ac)"}"></div></div>
   <div class="sub" style="font-size:11px;margin-top:3px">${esc(GOALS[a]||"")}</div></div>`;
  });
@@ -3201,18 +3214,28 @@ document.addEventListener("keydown",e=>{
 });
 
 $("bdd").onclick=()=>{const t=$("bdd");if(!delArm){delArm=true;t.textContent="Tap again to delete";setTimeout(()=>{delArm=false;t.textContent="Delete −"},3000);return}delArm=false;t.textContent="Delete −";blocks=blocks.filter(x=>x.id!=curId);save();render();$("bd").close();toast("Block deleted")};
+/* v66: an archived day belongs to the season it was lived in. Switching seasons used to leave
+   the other season's hours sitting inside this week's execution figure. */
+function historyInThisSeason(h){
+ if(!h)return false;
+ const s=h.season||"";
+ if(!s)return true;                     /* snapshots from before v66 carry no season - keep them */
+ const cur=activeSeason()||"";
+ return !cur||s===cur;
+}
 function heatHtml(vis){
  const ti=todayIdx();
  let h=`<h4>Week at a glance</h4><div class="heat"><div></div>`+DAYS.map((n,d)=>`<div class="ht-h${d===ti?" now":""}">${n}</div>`).join("");
- CORE.forEach(c=>{
-  h+=`<div class="ht-l">${esc(CATS[c][0])}</div>`;
+ AREA_ORDER.forEach(a=>{
+  const hcol=AREA_COLOR[a]||[43,34],hnm=AREAS[a][0];
+  h+=`<div class="ht-l">${esc(hnm)}</div>`;
   for(let d=0;d<7;d++){
    let p=0,q=0,ms=0;
-   vis.forEach(b=>{if(b.day==d&&b.cat===c){p+=bPlanned(b);q+=bActual(b);ms+=bUnused(b)}});
-   if(!p){h+=`<div class="ht-c off" title="${esc(CATS[c][0])} \u00b7 ${FULLD[d]} \u00b7 nothing scheduled"></div>`;continue}
-   const ratio=q/p,a=Math.round((22+ratio*78))+"%";
+   vis.forEach(b=>{if(b.day==d&&(blockArea(b)===a||(b.also||[]).indexOf(a)>=0)){p+=bPlanned(b);q+=bActual(b);ms+=bUnused(b)}});
+   if(!p){h+=`<div class="ht-c off" title="${esc(hnm)} \u00b7 ${FULLD[d]} \u00b7 nothing scheduled"></div>`;continue}
+   const ratio=q/p,al=Math.round((22+ratio*78))+"%";
    const cls="ht-c "+(ratio>=0.999?"full":ratio>0?"part":"none")+(q===0&&ms?" missed":"");
-   h+=`<div class="${cls}" style="--h:${CATS[c][1]};--a:${a}" title="${esc(CATS[c][0])} \u00b7 ${FULLD[d]} \u00b7 ${q?Math.round(q):0} of ${p} min done"></div>`;
+   h+=`<div class="${cls}" style="--h:${hcol[0]};--s:${hcol[1]}%;--a:${al}" title="${esc(hnm)} \u00b7 ${FULLD[d]} \u00b7 ${q?Math.round(q):0} of ${p} min done"></div>`;
   }
  });
  h+=`</div><small class="sub heat-key">Darker = more of that area actually done that day. Hollow = scheduled, nothing ticked. Dashed = nothing scheduled. Amber underline = missed.</small>`;
@@ -3259,11 +3282,11 @@ function renderSummary(){
  const T=agg(()=>true),nd=vis.filter(b=>b.status=="Done").length,nm=vis.filter(b=>b.status=="Missed").length,npart=vis.filter(b=>b.status=="Partly").length,np=vis.length-nd-nm-npart;
  let tot=0;const dn=[0,0,0,0,0,0,0];
  let g=`<div class="fg"><b></b>${DAYS.map(d=>`<b>${d}</b>`).join("")}`;
- CORE.forEach(c=>{g+=`<span class="fl">${CATS[c][0]}</span>`;for(let d=0;d<7;d++){let p=0,q=0,ms=0;vis.filter(b=>b.day==d&&b.cat==c).forEach(b=>{p+=bPlanned(b);q+=bActual(b);ms+=bUnused(b)});const ok=q>=30;if(ok){tot++;dn[d]++}const k=ok?"ok":ms?"ms":p?"pl":"no";g+=`<span class="fc ${k}">${ok?"✓":ms?"✕":p?"○":"–"}</span>`}});
- g+=`<b class="fl">Floors met</b>`+dn.map(n=>`<b>${n}/5</b>`).join("")+`</div>`;
- const cats=Object.keys(CATS).map(k=>[CATS[k][0],agg(b=>b.cat==k)]).filter(x=>x[1].p).map(x=>row(x[0],x[1])).join("");
+ AREA_ORDER.forEach(a=>{g+=`<span class="fl">${esc(AREAS[a][0])}</span>`;for(let d=0;d<7;d++){let p=0,q=0,ms=0;vis.filter(b=>b.day==d&&(blockArea(b)===a||(b.also||[]).indexOf(a)>=0)).forEach(b=>{p+=bPlanned(b);q+=bActual(b);ms+=bUnused(b)});const ok=q>=30;if(ok){tot++;dn[d]++}const k=ok?"ok":ms?"ms":p?"pl":"no";g+=`<span class="fc ${k}">${ok?"✓":ms?"✕":p?"○":"–"}</span>`}});
+ g+=`<b class="fl">Floors met</b>`+dn.map(n=>`<b>${n}/7</b>`).join("")+`</div>`;
+ const cats=AREA_ORDER.map(a=>[AREAS[a][0],agg(b=>blockArea(b)===a||(b.also||[]).indexOf(a)>=0)]).filter(x=>x[1].p).map(x=>row(x[0],x[1])).join("");
  const days=DAYS.map((n,d)=>row(FULLD[d],agg(b=>b.day==d))).join("");
- $("wkb").innerHTML=`<p class="wk-top"><b>${Math.round(T.p?T.d/T.p*100:0)}%</b> of planned hours done · ${nd} blocks done${npart?` · ${npart} partly done`:""} · ${nm} missed · ${np} still planned · core floors <b>${tot}/35</b></p><small class="sub">Green = done, amber = missed (signal), grey = still planned.</small>${heatHtml(vis)}<h4>Daily core floors (30+ min done)</h4>${g}<h4>By category</h4>${cats}<h4>By day</h4>${days}`;
+ $("wkb").innerHTML=`<p class="wk-top"><b>${Math.round(T.p?T.d/T.p*100:0)}%</b> of planned hours done · ${nd} blocks done${npart?` · ${npart} partly done`:""} · ${nm} missed · ${np} still planned · area floors <b>${tot}/49</b></p><small class="sub">Green = done, amber = missed (signal), grey = still planned.</small>${heatHtml(vis)}<h4>Daily area floors (30+ min done)</h4>${g}<h4>By area</h4>${cats}<h4>By day</h4>${days}`;
 }
 function avoidList(b){
  const t=b.title.toLowerCase(),c=b.cat,e=b.start<420;
@@ -3586,7 +3609,7 @@ function openFromLink(){
 if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js").catch(()=>{})}
 if(hasPush()&&Notification.permission=="granted"){$("bnot").textContent="🔔 On";$("btest").style.display=""}
 window.addEventListener("storage",e=>{if(e.key==KEY){blocks=load();render()}if(e.key==HIST_KEY){history=loadHistory();renderCalendar()}});
-window.APP_BUILD="v65";
+window.APP_BUILD="v66";
 /* v47: the chip is the version he checks on his phone - keep it tied to the build, never typed by hand */
 (function(){function st(){var e=document.getElementById("bv");if(e)e.textContent=window.APP_BUILD;}
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",st);else st();})();
@@ -3983,6 +4006,30 @@ function renderSeasons(){
  $("seasonsList").innerHTML=names.length?names.map(n=>seasonRowHtml(n,S)).join(""):`<p class="sub">No seasons saved yet.</p>`;
  $("seasonsError").textContent="";
 }
+/* v66: the browser's own confirm box looked like it belonged to Chrome, not to the app. */
+let __cfmResolve=null;
+function askConfirm(o){
+ const opt=o||{};
+ $("cfmH").textContent=opt.title||"Are you sure?";
+ $("cfmB").textContent=opt.body||"";
+ $("cfmYes").textContent=opt.ok||"Continue";
+ $("cfmNo").textContent=opt.cancel||"Cancel";
+ $("cfmYes").className=(opt.danger?"dng":"pri");
+ if(!$("cfm").open)$("cfm").showModal();
+ return new Promise(function(res){__cfmResolve=res});
+}
+function closeConfirm(v){
+ try{if($("cfm").open)$("cfm").close()}catch(e){}
+ const r=__cfmResolve;__cfmResolve=null;
+ if(r)r(!!v);
+}
+document.addEventListener("click",function(e){
+ if(e.target.closest("#cfmYes")){e.preventDefault();closeConfirm(true);return}
+ if(e.target.closest("#cfmNo")){e.preventDefault();closeConfirm(false);return}
+});
+window.addEventListener("keydown",function(e){
+ if(e.key==="Escape"&&$("cfm")&&$("cfm").open)closeConfirm(false);
+});
 function openSeasons(){ renderSeasons(); if(!$("seasonsDialog").open)$("seasonsDialog").showModal(); }
 function renderPeek(){
  const S=loadSeasons(),names=Object.keys(S),cur=activeSeason();
@@ -4020,7 +4067,7 @@ function restoreSeason(name){
  if($("seasonsDialog").open)$("seasonsDialog").close();
  toast("Restored \u201c"+name+"\u201d from its saved copy \u2014 "+blocks.length+" blocks",4500);
 }
-function resetBreak(){
+function doResetBreak(){
  if(!confirm("Recreate the Break season from the built-in break week?\n\nNo classes, revision blocks in, hours moved to Skills and Spiritual Depth."))return;
  const S=loadSeasons(); S["Break"]={blocks:seedBreak(),savedAt:Date.now()}; saveSeasons(S);
  if(activeSeason()==="Break"){ restoreSeason("Break"); }
@@ -4037,26 +4084,43 @@ function saveCurrentAsSeason(name){
 }
 document.addEventListener("click",e=>{
  const sw=e.target.closest("[data-season]");
- if(sw){ const name=sw.dataset.season;
-  if(!confirm("Switch to \u201c"+name+"\u201d?\n\nThis replaces the current week. Statuses reset to Planned. History is kept, and the week you are on now is saved back into \u201c"+(activeSeason()||"current")+"\u201d first."))return;
-  switchSeason(name); return; }
+ if(sw){ const name=sw.dataset.season,cur=activeSeason()||"current";
+  const it=loadSeasons()[name]||{},sameWeek=it.statusWeek===weekStartKey();
+  const logged=(it.blocks||[]).filter(b=>b.status==="Done"||b.status==="Partly"||b.status==="Missed").length;
+  askConfirm({title:"Switch to "+name+"?",
+   body:"This becomes the week you are looking at. "+(sameWeek&&logged?"Your "+logged+" logged blocks come with you.":"It starts with everything planned.")+
+        " \u201c"+cur+"\u201d is saved into its own season first \u2014 switch back and you land where you left it.",
+   ok:"Switch"}).then(function(ok){if(ok)switchSeason(name)});
+  return; }
  const rs=e.target.closest("[data-season-restore]");
  if(rs){ const name=rs.dataset.seasonRestore;
-  if(!confirm("Restore \u201c"+name+"\u201d from its saved copy?\n\nAnything changed in the current week is discarded."))return;
-  restoreSeason(name); return; }
+  askConfirm({title:"Restore \u201c"+name+"\u201d?",
+   body:"This replaces the week you have now with that season's saved copy. Anything changed here since its last save is discarded.",
+   ok:"Restore",danger:true}).then(function(ok){if(ok)restoreSeason(name)});
+  return; }
  const del=e.target.closest("[data-season-del]");
  if(del){ const name=del.dataset.seasonDel;
   if(name===activeSeason()){ $("seasonsError").textContent="You cannot delete the season you are in. Switch away first."; return; }
-  if(!confirm("Delete \u201c"+name+"\u201d?"))return;
-  const S=loadSeasons(); delete S[name]; saveSeasons(S); renderSeasons(); return; }
+  askConfirm({title:"Delete \u201c"+name+"\u201d?",body:"That season's saved copy goes for good. The week you are in is not touched.",
+   ok:"Delete",danger:true}).then(function(ok){
+   if(!ok)return;
+   const S=loadSeasons(); delete S[name]; saveSeasons(S); renderSeasons();
+  });
+  return; }
 });
 if($("bseasons"))$("bseasons").onclick=openSeasons;
 if($("seasonClose"))$("seasonClose").onclick=()=>$("seasonsDialog").close();
-if($("seasonReset"))$("seasonReset").onclick=resetBreak;
+if($("seasonReset"))$("seasonReset").onclick=function(){
+ askConfirm({title:"Recreate Break?",body:"The built-in break week replaces that season: no classes, revision blocks in, hours moved to Skills and Spiritual Depth.",
+  ok:"Recreate",danger:true}).then(function(ok){if(ok)doResetBreak()});
+};
 if($("seasonBuy"))$("seasonBuy").onclick=function(){
- if(!confirm("Rebuild main-2027 from the 2027 plan?\n\nThis replaces that season only. Main and Break are untouched."))return;
- const S=loadSeasons();S["main-2027"]={blocks:seedMain2027(),savedAt:Date.now()};saveSeasons(S);
- if(activeSeason()==="main-2027"){restoreSeason("main-2027")}else{renderSeasons();toast("main-2027 rebuilt \u2014 "+S["main-2027"].blocks.length+" blocks",4000)}
+ askConfirm({title:"Rebuild main-2027?",body:"The 2027 plan replaces that season only \u2014 Main and Break are untouched.",
+  ok:"Rebuild",danger:true}).then(function(ok){
+  if(!ok)return;
+  const S=loadSeasons();S["main-2027"]={blocks:seedMain2027(),savedAt:Date.now()};saveSeasons(S);
+  if(activeSeason()==="main-2027"){restoreSeason("main-2027")}else{renderSeasons();toast("main-2027 rebuilt \u2014 "+S["main-2027"].blocks.length+" blocks",4000)}
+ });
 };
 if($("seasonSaveNew"))$("seasonSaveNew").onclick=()=>{
  const msg=saveCurrentAsSeason($("seasonName").value.trim());
@@ -4364,7 +4428,7 @@ function renderWeeklyReview(){
     if(amb){missed+=amb;missCat[b.cat]=(missCat[b.cat]||0)+amb}
     planned+=Math.max(0,mins-bActual(b)-amb);
    }
-  }else if(history[k]){
+  }else if(history[k]&&historyInThisSeason(history[k])){
    done+=Math.max(0,history[k].doneMins||0);missed+=Math.max(0,history[k].missedMins||0);
   }
  }
