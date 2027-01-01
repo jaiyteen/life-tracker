@@ -355,7 +355,11 @@ dialog{padding:20px;border-radius:16px;box-shadow:0 20px 48px #0002}
 .set-group:first-of-type{border-top:0}
 .set-group h3{margin:0 0 4px;font-size:13px;letter-spacing:.04em;text-transform:uppercase;color:var(--mu)}
 .set-group>.sub{margin:0 0 8px;max-width:52ch}
-.set-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 0}
+.set-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 2px;border-bottom:1px solid rgba(255,255,255,.14)}
+:root[data-theme="light"] .set-row{border-bottom:1px solid rgba(20,40,60,.14)}
+.set-group .set-row:last-child{border-bottom:0}
+.set-group .set-row b{font-size:13.5px;letter-spacing:.1px}
+.set-group h3{margin:22px 0 4px;padding-bottom:6px;border-bottom:2px solid rgba(63,178,127,.55);font-size:12px;text-transform:uppercase;letter-spacing:.09em}
 .set-row .sub{font-size:12px;max-width:42ch}
 .set-row button{flex:none}
 @media(max-width:430px){
@@ -622,6 +626,15 @@ body[data-sec="act"] :is(.sec-sched,.sec-core,.sec-wk,.sec-cal,.sec-set,.sec-rea
 body[data-sec="schedule"] .nowpin.on{display:inline-flex}
 @media (max-width:400px){.nowpin{padding:0 9px;font-size:12px}}
 @media (max-width:400px){.sec-tabs button{font-size:11.5px;padding:8px 2px}}
+/* v64 */
+.acard{cursor:pointer}
+.acard .ac-goal{display:block;line-height:1.35;opacity:.85;margin:4px 0 8px}
+.ac-bar{height:8px;border-radius:5px;background:rgba(255,255,255,.14);overflow:hidden;margin:2px 0 6px}
+:root[data-theme="light"] .ac-bar{background:rgba(20,40,60,.12)}
+.ac-bar i{display:block;height:100%;background:hsl(var(--h) 60% 55%);border-radius:5px}
+.ac-num{font-variant-numeric:tabular-nums}
+.ac-counters{border-style:dashed}
+.ac-c{display:flex;justify-content:space-between;gap:8px;font-variant-numeric:tabular-nums}
 /* v63 */
 .bd-also-h,.bd-real-h{display:flex;align-items:baseline;gap:8px;justify-content:space-between}
 .also-wrap{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}
@@ -644,7 +657,7 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
 </script></head>
 <body data-sec="schedule"><canvas id="confettiCanvas"></canvas><button type="button" id="rdFab" class="rd-fab" aria-label="Open the reading challenge" hidden><svg viewBox="0 0 56 56" aria-hidden="true"><circle class="rd-ring-bg" cx="28" cy="28" r="25"/><circle class="rd-ring" id="rdRing" cx="28" cy="28" r="25" stroke-dasharray="157" stroke-dashoffset="157"/></svg><span id="rdFabGlyph" aria-hidden="true">▭</span><i class="rd-dot" id="rdDot" hidden aria-hidden="true"></i></button><div class="wrap">
 <div class="topbar"><header class="top">
- <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Schedule <span id="bv" class="sub" title="App version">v63</span></div>
+ <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Schedule <span id="bv" class="sub" title="App version">v65</span></div>
  <div class="top-actions">
   <span id="net" role="status" style="display:none">Offline</span>
   
@@ -709,7 +722,7 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
  </section>
 
  <section id="core" class="panel section-panel sec-core" aria-labelledby="core-title">
-  <div class="panel-hd"><h2 id="core-title">Core development areas</h2><span class="sub">30-minute daily targets · <span id="qtarget"></span></span></div>
+  <div class="panel-hd"><h2 id="core-title">Core development areas</h2><span class="sub">Weekly targets · tap an area for its goal · <span id="qtarget"></span></span></div>
   <div class="cards" id="cards"></div>
  </section>
 
@@ -958,7 +971,9 @@ const AREAS={
 const AREA_OF={spiritual:"spirit",academic:"academics",class:"academics",ministry:"ministry",
  leader:"ministry",church:"ministry",skills:"skills",finance:"skills",
  health:"health",social:"social",dev:"dev",buffer:"buffer",unexpected:"buffer"};
-const AREA_ORDER=["spirit","academics","ministry","health","skills","dev","social"];
+/* v64: the areas in order of importance - what matters most sits at the top of every list.
+   Spiritual first, then the degree, then the people, then earning, then becoming, then the body, then the feed. */
+const AREA_ORDER=["spirit","academics","ministry","skills","dev","health","social"];
 const GOALS={
  spirit:"Stay in fellowship daily - the floor is 30 minutes of personal Word and prayer, separate from ministry prep.",
  academics:"3.47 to 4.0. Complex Analysis and Abstract Algebra first, every week, no exceptions.",
@@ -2059,9 +2074,7 @@ function render(){
  renderSummary();
  renderCalendar();
 
- $("cards").innerHTML=CORE.map(c=>{let p=0,q=0;const d=qDay();progress.forEach(b=>{if(b.day==d&&b.cat==c){p+=bPlanned(b);q+=bActual(b)}});
-  return`<div class="card" style="--h:${CATS[c][1]}"><b>${CATS[c][0]}</b><small>Week: ${hrs(pl[c])} planned · ${hrs(dn[c])} done</small><small>${DAYS[d]}: ${q}m done of ${p}m planned</small></div>`}).join("")+
-  `<div class="card" style="--h:215"><b>Weekly floors</b><small>${tf}/35 core floors done</small><small>Other: ${["ministry","class","church","buffer"].map(c=>CATS[c][0].split(" ")[0]+" "+hrs(pl[c])).join(" · ")}</small></div>`;
+  renderAreaCards(progress);
 
  if(section!=="schedule")return;
 
@@ -2524,6 +2537,20 @@ function openGoal(b){
   +`<div class="bd-sec">The goal</div><p class="g-goal">${esc(GOALS[a]||"")}</p>`
   +`<div class="bd-sec">This week</div>`
   +`<div class="g-bar"><i style="width:${pct}%"></i></div>`
+  +`<p class="sub">${hrs(logged)} logged of ${hrs(tgt)} · ${pct}%</p>`
+  +`<div class="btns"><button type="button" id="gdTargets">All seven areas</button><button type="button" id="gdClose">Close</button></div>`;
+ if(!$("gd").open)$("gd").showModal();
+}
+function openAreaGoal(a){
+ if(!AREAS[a])return;
+ const lg=weekLog(),tg=weekTargets();
+ const logged=(lg.areas&&lg.areas[a])||0,tgt=tg[a]||AREAS[a][1];
+ const pct=tgt?Math.min(100,Math.round(logged/tgt*100)):0;
+ const mine=blocks.filter(b=>blockArea(b)===a||(b.also||[]).indexOf(a)>=0);
+ const done=mine.filter(b=>b.status==="Done"||b.status==="Partly").length;
+ $("gdh").innerHTML=`<b>${esc(AREAS[a][0])}</b><small>${mine.length} blocks this week · ${done} logged</small>`;
+ $("gdb").innerHTML=`<div class="bd-sec">The goal</div><p class="g-goal">${esc(GOALS[a]||"")}</p>`
+  +`<div class="bd-sec">This week</div><div class="g-bar"><i style="width:${pct}%"></i></div>`
   +`<p class="sub">${hrs(logged)} logged of ${hrs(tgt)} · ${pct}%</p>`
   +`<div class="btns"><button type="button" id="gdTargets">All seven areas</button><button type="button" id="gdClose">Close</button></div>`;
  if(!$("gd").open)$("gd").showModal();
@@ -3126,6 +3153,7 @@ $("bdb").addEventListener("click",e=>{
 });
 document.addEventListener("click",e=>{
  if(e.target.closest("#gdClose")){$("gd").close();return}
+ if(e.target.closest(".acard[data-area]")){openAreaGoal(e.target.closest(".acard").dataset.area);return}
  if(e.target.closest("#gdTargets")){$("gd").close();try{openTargets()}catch(x){}return}
 });
 function exportOneBlock(b){
@@ -3196,6 +3224,31 @@ function weeklyProgress(){
   const reviewed=history[occKey(day)];
   return reviewed?.reviewed?reviewed.blocks.filter(countsTowardProgress):live.filter(b=>b.day===day);
  });
+}
+/* v64: the Core areas tab reads the same seven areas, the same week log and the same goals
+   as the weekly-targets sheet, so the two can never disagree. */
+const AREA_COLOR={spirit:[52,62],academics:[21,17],ministry:[306,32],skills:[203,24],dev:[190,42],health:[33,72],social:[330,60],buffer:[43,34]};
+function renderAreaCards(progress){
+ const lg=weekLog(),tg=weekTargets(),d=qDay();
+ const cards=AREA_ORDER.map(function(a){
+  const logged=(lg.areas&&lg.areas[a])||0,tgt=tg[a]||AREAS[a][1];
+  const pct=tgt?Math.min(100,Math.round(logged/tgt*100)):0;
+  let pd=0,ad=0;
+  (progress||[]).forEach(function(b){if(b.day===d&&blockArea(b)===a){pd+=bPlanned(b);ad+=bActual(b)}});
+  const col=AREA_COLOR[a]||[43,34];
+  return `<div class="card acard" style="--h:${col[0]};--s:${col[1]}%" data-area="${a}" role="button" tabindex="0">
+   <b>${esc(AREAS[a][0])}</b>
+   <small class="ac-goal">${esc(GOALS[a]||"")}</small>
+   <div class="ac-bar"><i style="width:${pct}%"></i></div>
+   <small class="ac-num">${hrs(logged)} of ${hrs(tgt)} this week · ${pct}%</small>
+   <small>${DAYS[d]}: ${ad}m done of ${pd}m planned</small></div>`;
+ }).join("");
+ const counters=`<div class="card acard ac-counters" style="--h:190;--s:42%">
+  <b>Daily counters</b>
+  <small>Inner targets that live inside the areas above \u2014 not areas of their own</small>
+  <small class="ac-c">AI Training <strong>${hrs((lg.sub&&lg.sub.ai)||0)}</strong> of ${hrs(tg.ai||375)}</small>
+  <small class="ac-c">Operation Read 20 <strong>${hrs((lg.sub&&lg.sub.read)||0)}</strong> of ${hrs(tg.read||315)}</small></div>`;
+ $("cards").innerHTML=cards+counters;
 }
 function renderSummary(){
  const H2=m=>(+(m/60).toFixed(1))+"h";
@@ -3533,7 +3586,7 @@ function openFromLink(){
 if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js").catch(()=>{})}
 if(hasPush()&&Notification.permission=="granted"){$("bnot").textContent="🔔 On";$("btest").style.display=""}
 window.addEventListener("storage",e=>{if(e.key==KEY){blocks=load();render()}if(e.key==HIST_KEY){history=loadHistory();renderCalendar()}});
-window.APP_BUILD="v63";
+window.APP_BUILD="v65";
 /* v47: the chip is the version he checks on his phone - keep it tied to the build, never typed by hand */
 (function(){function st(){var e=document.getElementById("bv");if(e)e.textContent=window.APP_BUILD;}
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",st);else st();})();
@@ -3720,9 +3773,22 @@ function saveSeasons(o){try{localStorage.setItem(SEASONS_KEY,JSON.stringify(o))}
 function activeSeason(){try{return localStorage.getItem(SEASON_ACTIVE_KEY)||""}catch(e){return""}}
 function setActiveSeason(n){try{localStorage.setItem(SEASON_ACTIVE_KEY,n)}catch(e){}}
 // A season is the repeating week only: one-offs (dated blocks) are never captured.
+/* v65: a season copy used to keep only the shape of the week - every tick, every typed minute,
+   every reality note and every extra tag was thrown away on switch. It now keeps them all. */
 function seasonSnapshot(){
- return blocks.filter(b=>!b.date).map(b=>({day:b.day,start:b.start,end:b.end,title:b.title,cat:b.cat,tag:b.tag,
-  prop:!!b.prop,notes:(b.notes||[]).map(n=>({id:uid(),t:n.t,at:n.at||Date.now(),done:false}))}));
+ return blocks.filter(b=>!b.date).map(b=>({id:b.id,day:b.day,start:b.start,end:b.end,title:b.title,cat:b.cat,tag:b.tag,
+  prop:!!b.prop,also:(b.also||[]).slice(),status:b.status||"Planned",actMins:b.actMins,real:b.real,
+  notes:(b.notes||[]).map(n=>({id:uid(),t:n.t,at:n.at||Date.now(),done:false}))}));
+}
+/* a copy saved in an earlier week starts clean - a new week never inherits last week's ticks */
+function seasonStaleCopy(it){return !!(it&&it.statusWeek&&it.statusWeek!==weekStartKey())}
+function seasonRestoreBlocks(it){
+ const stale=seasonStaleCopy(it);
+ return (it.blocks||[]).map(function(b){
+  const o=Object.assign({},b);
+  if(stale){o.status="Planned";delete o.actMins}
+  return o;
+ });
 }
 function seedBreak(){
  return BREAK_SEED.map(r=>normalizeBlock({day:r[0],start:r[1],end:r[2],title:r[3],cat:r[4],status:"Planned"}));
@@ -3933,17 +3999,21 @@ function switchSeason(name){
  captureBackup("before season switch");
  const S=loadSeasons(); if(!S[name])return;
  const cur=activeSeason();
- if(cur&&S[cur]){ S[cur]={blocks:seasonSnapshot(),savedAt:Date.now()}; }  // never lose edits to the season you are in
- blocks=normalizeList((S[name].blocks||[]).map(b=>({...b,status:"Planned"})));
+ if(cur&&S[cur]){ S[cur]={blocks:seasonSnapshot(),savedAt:Date.now(),statusWeek:weekStartKey()}; }  // never lose edits to the season you are in
+ const stale=seasonStaleCopy(S[name]);
+ const kept=(S[name].blocks||[]).filter(b=>(b.status==="Done"||b.status==="Partly"||b.status==="Missed")).length;
+ blocks=normalizeList(seasonRestoreBlocks(S[name]));
+ if(!S[name].statusWeek)S[name].statusWeek=weekStartKey();
  saveSeasons(S); setActiveSeason(name);
  try{ localStorage.removeItem("wat-status-stamp"); localStorage.setItem("wat-status-week",weekRange().start); }catch(e){}
  save(); render();
  $("seasonsDialog").close();
- toast("Switched to "+name+" \u2014 "+blocks.length+" blocks, all Planned",4500);
+ const ticks=blocks.filter(b=>b.status==="Done"||b.status==="Partly"||b.status==="Missed").length;
+ toast("Switched to "+name+" \u2014 "+blocks.length+" blocks"+(ticks?" · "+ticks+" already logged":", all Planned"),4500);
 }
 function restoreSeason(name){
  const S=loadSeasons(); if(!S[name])return;
- blocks=normalizeList((S[name].blocks||[]).map(b=>({...b,status:"Planned"})));
+ blocks=normalizeList(seasonRestoreBlocks(S[name]));
  setActiveSeason(name);
  try{ localStorage.removeItem("wat-status-stamp"); localStorage.setItem("wat-status-week",weekRange().start); }catch(e){}
  save(); render();
