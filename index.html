@@ -636,12 +636,21 @@ body[data-sec="schedule"] .nowpin.on{display:inline-flex}
 .ac-counters{border-style:dashed}
 .ac-c{display:flex;justify-content:space-between;gap:8px;font-variant-numeric:tabular-nums}
 /* v63 */
-.bd-also-h,.bd-real-h{display:flex;align-items:baseline;gap:8px;justify-content:space-between}
-.also-wrap{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 4px}
-.also-chip{font:inherit;font-size:12px;padding:8px 10px;border-radius:10px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.05);color:var(--fg,#eee);line-height:1}
-.also-chip.on{background:rgba(120,200,255,.22);border-color:rgba(120,200,255,.6);font-weight:700}
-.also-chip.own{opacity:.55;border-style:dashed}
-.bd-real{width:100%;box-sizing:border-box;min-height:56px;font:inherit;font-size:13px;padding:10px;border-radius:10px;border:1px solid rgba(255,255,255,.16);background:rgba(255,255,255,.05);color:var(--fg,#eee);resize:vertical}
+.bd-also-h,.bd-real-h{display:flex;align-items:baseline;gap:8px;justify-content:space-between;flex-wrap:wrap}
+.bd-real-h .sub,.bd-also-h .sub{font-size:11px;text-transform:none;letter-spacing:0}
+.also-wrap{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 2px}
+/* v67: the chips were almost invisible in light mode - real text colour, real borders. */
+.also-chip{font:inherit;font-size:12.5px;font-weight:600;padding:8px 11px;border-radius:10px;line-height:1.1;
+ border:1px solid var(--ln2);background:transparent;color:var(--tx);opacity:1}
+.also-chip.on{background:#1e7a45;border-color:#1e7a45;color:#fff;font-weight:800}
+.also-chip.own{background:rgba(30,122,69,.14);border-color:rgba(30,122,69,.55);color:var(--tx);font-weight:800}
+:root[data-theme="dark"] .also-chip.on{background:#3fb27f;border-color:#3fb27f;color:#06231a}
+:root[data-theme="dark"] .also-chip.own{background:rgba(63,178,127,.18);border-color:rgba(63,178,127,.55)}
+/* v67: the reality note was inheriting the 260px height of the JSON box and ate the screen. */
+.bd-real{width:100%;box-sizing:border-box;height:64px;min-height:64px;max-height:40vh;font:inherit;font-size:13px;line-height:1.35;
+ padding:8px 10px;border-radius:10px;border:1px solid var(--ln2);background:var(--bg);color:var(--tx);resize:vertical;overflow:auto}
+.bd-sec{margin:12px 0 4px}
+.bd-tools{margin-top:10px}
 .min-free{display:flex;align-items:center;gap:8px;margin:8px 0 2px;font-size:13px}
 .min-free input{width:84px;font:inherit;padding:8px;border-radius:8px;border:1px solid rgba(255,255,255,.2);background:rgba(255,255,255,.06);color:var(--fg,#eee);text-align:center}
 .bd-tools{margin-top:12px}
@@ -652,6 +661,10 @@ body[data-sec="schedule"] .nowpin.on{display:inline-flex}
 :root[data-theme="light"] .wt-row{border-bottom:1px solid rgba(20,40,60,.14)}
 .wt-row:last-of-type{border-bottom:0}
 .cfm{max-width:min(92vw,460px)}
+/* v67: nothing behind an open sheet may move. */
+dialog[open]{overscroll-behavior:contain}
+body.modal-open{overflow:hidden!important;touch-action:none;height:100vh}
+body.modal-open #grid,body.modal-open main{overflow:hidden}
 .cfm #cfmH{font-size:16px}
 .cfm .sub{display:block;margin:8px 0 4px;line-height:1.45;white-space:pre-line}
 .g-bar i{display:block;height:100%;background:linear-gradient(90deg,#3fb27f,#7ad3a8)}
@@ -663,7 +676,7 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
 </script></head>
 <body data-sec="schedule"><canvas id="confettiCanvas"></canvas><button type="button" id="rdFab" class="rd-fab" aria-label="Open the reading challenge" hidden><svg viewBox="0 0 56 56" aria-hidden="true"><circle class="rd-ring-bg" cx="28" cy="28" r="25"/><circle class="rd-ring" id="rdRing" cx="28" cy="28" r="25" stroke-dasharray="157" stroke-dashoffset="157"/></svg><span id="rdFabGlyph" aria-hidden="true">▭</span><i class="rd-dot" id="rdDot" hidden aria-hidden="true"></i></button><div class="wrap">
 <div class="topbar"><header class="top">
- <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Schedule <span id="bv" class="sub" title="App version">v66</span></div>
+ <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Schedule <span id="bv" class="sub" title="App version">v67</span></div>
  <div class="top-actions">
   <span id="net" role="status" style="display:none">Offline</span>
   
@@ -3609,7 +3622,7 @@ function openFromLink(){
 if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js").catch(()=>{})}
 if(hasPush()&&Notification.permission=="granted"){$("bnot").textContent="🔔 On";$("btest").style.display=""}
 window.addEventListener("storage",e=>{if(e.key==KEY){blocks=load();render()}if(e.key==HIST_KEY){history=loadHistory();renderCalendar()}});
-window.APP_BUILD="v66";
+window.APP_BUILD="v67";
 /* v47: the chip is the version he checks on his phone - keep it tied to the build, never typed by hand */
 (function(){function st(){var e=document.getElementById("bv");if(e)e.textContent=window.APP_BUILD;}
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",st);else st();})();
@@ -4018,6 +4031,28 @@ function askConfirm(o){
  if(!$("cfm").open)$("cfm").showModal();
  return new Promise(function(res){__cfmResolve=res});
 }
+/* v67: stop the page behind an open sheet from scrolling under the finger. */
+function syncModalLock(){
+ const any=!!document.querySelector("dialog[open]");
+ document.body.classList.toggle("modal-open",any);
+}
+(function(){
+ /* the reliable hook: every dialog goes through these two */
+ try{
+  const om=HTMLDialogElement.prototype.showModal,oc=HTMLDialogElement.prototype.close;
+  HTMLDialogElement.prototype.showModal=function(){om.apply(this,arguments);syncModalLock()};
+  HTMLDialogElement.prototype.close=function(){oc.apply(this,arguments);syncModalLock()};
+ }catch(e){}
+ if(typeof MutationObserver==="undefined")return;
+ new MutationObserver(function(muts){
+  for(const m of muts){
+   if(m.type==="attributes"&&m.attributeName==="open"){syncModalLock();return}
+   if(m.type==="childList"){syncModalLock();return}
+  }
+ }).observe(document.documentElement,{subtree:true,attributes:true,attributeFilter:["open"],childList:true});
+ document.addEventListener("DOMContentLoaded",syncModalLock);
+ window.addEventListener("load",syncModalLock);
+})();
 function closeConfirm(v){
  try{if($("cfm").open)$("cfm").close()}catch(e){}
  const r=__cfmResolve;__cfmResolve=null;
