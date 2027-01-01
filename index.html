@@ -626,7 +626,7 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
 </script></head>
 <body data-sec="schedule"><canvas id="confettiCanvas"></canvas><button type="button" id="rdFab" class="rd-fab" aria-label="Open the reading challenge" hidden><svg viewBox="0 0 56 56" aria-hidden="true"><circle class="rd-ring-bg" cx="28" cy="28" r="25"/><circle class="rd-ring" id="rdRing" cx="28" cy="28" r="25" stroke-dasharray="157" stroke-dashoffset="157"/></svg><span id="rdFabGlyph" aria-hidden="true">▭</span><i class="rd-dot" id="rdDot" hidden aria-hidden="true"></i></button><div class="wrap">
 <div class="topbar"><header class="top">
- <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Schedule <span id="bv" class="sub" title="App version">v57</span></div>
+ <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Schedule <span id="bv" class="sub" title="App version">v58</span></div>
  <div class="top-actions">
   <span id="net" role="status" style="display:none">Offline</span>
   
@@ -2188,7 +2188,8 @@ function buildDiag(){
   else app="not running in the app (browser)";
  }catch(e){app="error reading version"}
  L.push("app build: "+app);
- L.push("lead setting: "+remLeadLabel()+" ("+remLead()+" min)");
+ const LEADNAMES={0:"At start",5:"5 min",10:"10 min",30:"30 min"};
+ L.push("lead setting: "+(LEADNAMES[remLead()]||"?")+" (lead "+remLead()+" min)");
  let allowed="n/a";
  try{if(window.Native&&window.Native.remindersOn)allowed=window.Native.remindersOn()?"yes":"no"}catch(e){allowed="error"}
  L.push("notifications allowed: "+allowed);
@@ -2199,11 +2200,26 @@ function buildDiag(){
  });
  const dupes=Object.keys(d).filter(function(k){return d[k]>1});
  L.push("blocks in the week: "+blocks.length+"   duplicate blocks: "+dupes.length+(dupes.length?" -> "+dupes.slice(0,3).map(function(k){return k+" x"+d[k]}).join(" ; "):""));
+ const byStart={};
+ blocks.forEach(function(b){if(b.date)return;const k=(b.day||0)+"|"+(b.start||0);(byStart[k]=byStart[k]||[]).push(String(b.title||"").slice(0,20))});
+ const sharers=Object.keys(byStart).filter(function(k){return byStart[k].length>1});
+ L.push("start times shared by more than one block: "+sharers.length+
+   (sharers.length?" -> "+sharers.slice(0,3).map(function(k){return k+" = "+byStart[k].join(" + ")}).join(" ; "):""));
  const rl=reminderList();
  const rs={};
  rl.forEach(function(r){const k=String(r.title).slice(0,24)+"@"+r.at;rs[k]=(rs[k]||0)+1});
  const rdup=Object.keys(rs).filter(function(k){return rs[k]>1});
  L.push("reminders sent to the phone: "+rl.length+"   duplicates: "+rdup.length+(rdup.length?" -> "+rdup.slice(0,3).join(" ; "):""));
+ let posts=null;
+ try{if(window.Native&&window.Native.lastPosts)posts=JSON.parse(window.Native.lastPosts()||"[]")}catch(e){posts=null}
+ if(posts&&posts.length){
+  L.push("last notifications the phone posted:");
+  posts.slice(-10).reverse().forEach(function(p){
+   L.push("   "+p.posted+"  alarm "+p.when+"  "+String(p.title||"").slice(0,26)+(p.blocked?"   [blocked as a repeat]":""));
+  });
+ }else if(posts){
+  L.push("last notifications: none recorded yet");
+ }
  let q=null;
  try{if(window.Native&&window.Native.armedList)q=JSON.parse(window.Native.armedList()||"[]")}catch(e){q=null}
  if(!q){
@@ -3299,7 +3315,7 @@ function openFromLink(){
 if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js").catch(()=>{})}
 if(hasPush()&&Notification.permission=="granted"){$("bnot").textContent="🔔 On";$("btest").style.display=""}
 window.addEventListener("storage",e=>{if(e.key==KEY){blocks=load();render()}if(e.key==HIST_KEY){history=loadHistory();renderCalendar()}});
-window.APP_BUILD="v57";
+window.APP_BUILD="v58";
 /* v47: the chip is the version he checks on his phone - keep it tied to the build, never typed by hand */
 (function(){function st(){var e=document.getElementById("bv");if(e)e.textContent=window.APP_BUILD;}
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",st);else st();})();
