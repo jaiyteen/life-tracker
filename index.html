@@ -630,7 +630,7 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
 </script></head>
 <body data-sec="schedule"><canvas id="confettiCanvas"></canvas><button type="button" id="rdFab" class="rd-fab" aria-label="Open the reading challenge" hidden><svg viewBox="0 0 56 56" aria-hidden="true"><circle class="rd-ring-bg" cx="28" cy="28" r="25"/><circle class="rd-ring" id="rdRing" cx="28" cy="28" r="25" stroke-dasharray="157" stroke-dashoffset="157"/></svg><span id="rdFabGlyph" aria-hidden="true">▭</span><i class="rd-dot" id="rdDot" hidden aria-hidden="true"></i></button><div class="wrap">
 <div class="topbar"><header class="top">
- <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Schedule <span id="bv" class="sub" title="App version">v61</span></div>
+ <div class="brand"><span class="brand-mark" aria-hidden="true"></span>Schedule <span id="bv" class="sub" title="App version">v62</span></div>
  <div class="top-actions">
   <span id="net" role="status" style="display:none">Offline</span>
   
@@ -740,7 +740,7 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
 
   <div class="set-group">
    <h3>Schedule</h3>
-   <div class="set-row"><div><b>Seasons</b><div class="sub">Main and Break — preview, edit or switch</div></div><button type="button" id="bseasons">Open</button></div>
+   <div class="set-row"><div><b>Seasons</b><div class="sub">Main, Break and main-2027 — preview, edit or switch</div></div><button type="button" id="bseasons">Open</button></div>
    <div class="set-row"><div><b>Preview seasons</b><div class="sub">Look through another week without switching to it</div></div><button type="button" id="bpeek">Preview</button></div>
    <div class="set-row"><div><b>Review check-ins</b><div class="sub">Add or remove the daily and Sunday review blocks</div></div><button type="button" id="bcheckin">Toggle</button></div>
    <div class="set-row"><div><b>Weekly review &amp; check-in</b><div class="sub">Twenty seconds: what actually happened — reopen it any time</div></div><button type="button" id="bevening">Open</button></div>
@@ -878,6 +878,7 @@ catch(e){document.documentElement.setAttribute("data-theme","dark")}
  <div class="err" id="seasonsError" role="status"></div>
  <div class="btns">
   <button type="button" id="seasonReset">Recreate Break</button>
+  <button type="button" id="seasonBuy">Rebuild main-2027</button>
   <button type="button" id="seasonSaveNew">Save as new season</button>
   <button type="button" class="pri" id="seasonClose">Close</button>
  </div>
@@ -3417,7 +3418,7 @@ function openFromLink(){
 if("serviceWorker" in navigator){navigator.serviceWorker.register("/sw.js").catch(()=>{})}
 if(hasPush()&&Notification.permission=="granted"){$("bnot").textContent="🔔 On";$("btest").style.display=""}
 window.addEventListener("storage",e=>{if(e.key==KEY){blocks=load();render()}if(e.key==HIST_KEY){history=loadHistory();renderCalendar()}});
-window.APP_BUILD="v61";
+window.APP_BUILD="v62";
 /* v47: the chip is the version he checks on his phone - keep it tied to the build, never typed by hand */
 (function(){function st(){var e=document.getElementById("bv");if(e)e.textContent=window.APP_BUILD;}
  if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",st);else st();})();
@@ -3625,6 +3626,11 @@ function ensureSeasons(){
   saveSeasons(S);
   setActiveSeason("Main");
  }
+ try{
+  if(installMain2027()){
+   setTimeout(function(){try{toast("main-2027 is ready \u2014 Settings \u2192 Seasons \u2192 Preview, then Switch when you want it",6000)}catch(e){}},1200);
+  }
+ }catch(e){}
 }
 function seasonRowHtml(name,S){
  const it=S[name],bl=it.blocks||[],n=bl.length;
@@ -3641,6 +3647,155 @@ function seasonRowHtml(name,S){
    <button type="button" data-season-rename="${esc(name)}">Rename</button>
    ${on?"":`<button type="button" class="nt-x" data-season-del="${esc(name)}" aria-label="Delete ${esc(name)}">\u00d7</button>`}
   </div></div>`;
+}
+/* v62: the main-2027 week, built as a season. Installed once; never overwritten once it exists. */
+const MAIN2027_RAW=[
+[1,280,300,"Wake, water, settle","health","floor",[]],
+[1,300,360,"Leaders Prayer","ministry","anchor",["spiritual"]],
+[1,360,420,"Morning Dew","spiritual","floor",[]],
+[1,420,450,"Prepare + listen to a message","dev","floor",["spiritual"]],
+[1,450,480,"Travel to school","buffer","buffer",["spiritual"]],
+[1,480,600,"CSC 309 - Artificial Intelligence","class","floor",[]],
+[1,600,720,"MTH 304 - Complex Analysis I","class","floor",[]],
+[1,720,750,"Post-class recap","academic","floor",[]],
+[1,750,810,"Lunch + rest, with a message or stillness","health","floor",["spiritual"]],
+[1,810,840,"Growth Plan reading","spiritual","floor",[]],
+[1,840,900,"AI intensive (30) + Tally build (30)","skills","floor",[]],
+[1,900,930,"Leadership micro-rep","ministry","floor",[]],
+[1,930,960,"Chats & follow-ups","social","floor",[]],
+[1,960,1050,"Campus work zone: assignment","academic","floor",[]],
+[1,1050,1095,"Travel home","buffer","buffer",["spiritual"]],
+[1,1095,1155,"Rest (planned)","health","floor",[]],
+[1,1155,1200,"Dinner + unwind, message on","buffer","buffer",["spiritual"]],
+[1,1200,1260,"Financial Growth: repair outreach","skills","floor",[]],
+[1,1260,1320,"Prayer + Word","spiritual","floor",[]],
+[1,1320,1350,"Reading Challenge (30 min)","dev","floor",[]],
+[1,1350,1380,"Wind down (+ content post if one is ready)","social","floor",[]],
+[2,280,300,"Wake, water, settle","health","floor",[]],
+[2,300,360,"Leaders Prayer","ministry","anchor",["spiritual"]],
+[2,360,420,"Empowerment Hour","spiritual","floor",[]],
+[2,420,450,"Prepare + listen to a message","dev","floor",["spiritual"]],
+[2,450,510,"Travel to campus","buffer","buffer",["spiritual"]],
+[2,510,570,"Message or study (your pick)","spiritual","floor",[]],
+[2,570,600,"Unscheduled pocket","buffer","buffer",[]],
+[2,600,720,"MTH 307 - Real Analysis II","class","floor",[]],
+[2,720,750,"Post-class recap","academic","floor",[]],
+[2,750,810,"Lunch + rest, message or stillness","health","floor",["spiritual"]],
+[2,810,855,"AI intensive","skills","floor",[]],
+[2,855,900,"Study: Complex Analysis","academic","floor",[]],
+[2,900,930,"Leadership micro-rep + follow-ups","ministry","floor",[]],
+[2,930,990,"Content: writing or editing","social","floor",[]],
+[2,990,1050,"Travel home","buffer","buffer",["spiritual"]],
+[2,1050,1095,"Reading Challenge (30 min)","dev","floor",[]],
+[2,1095,1155,"Rest (planned)","health","floor",[]],
+[2,1155,1200,"Dinner + unwind, message on","buffer","buffer",["spiritual"]],
+[2,1200,1290,"CBS preparation for Wednesday","ministry","anchor",[]],
+[2,1290,1340,"Prayer + Word","spiritual","floor",[]],
+[2,1340,1380,"Wind down, bed at 11","buffer","buffer",[]],
+[3,280,300,"Wake, water, settle","health","floor",[]],
+[3,300,360,"Leaders Prayer","ministry","anchor",["spiritual"]],
+[3,360,420,"Empowerment Hour","spiritual","floor",[]],
+[3,420,450,"Prepare + listen to a message","dev","floor",["spiritual"]],
+[3,450,510,"Travel to campus","buffer","buffer",["spiritual"]],
+[3,480,600,"MTH 300 - Abstract Algebra I","class","floor",[]],
+[3,600,720,"MTH 303 - Vector & Tensor Analysis","class","floor",[]],
+[3,720,750,"Post-class recap","academic","floor",[]],
+[3,750,780,"Reading Challenge (30 min)","dev","floor",[]],
+[3,780,810,"Settle before CBS: stillness, prayer, set up","spiritual","floor",["ministry"]],
+[3,810,960,"PHYSICAL CBS","ministry","anchor",[]],
+[3,960,1020,"Post-CBS leader debrief","ministry","floor",[]],
+[3,1020,1095,"Travel home","buffer","buffer",["spiritual"]],
+[3,1095,1155,"Rest (planned)","health","floor",[]],
+[3,1155,1200,"Dinner + unwind, message on","buffer","buffer",["spiritual"]],
+[3,1200,1280,"Wednesday weekly wealth cycle","skills","anchor",[]],
+[3,1280,1310,"AI intensive (30 min)","skills","floor",[]],
+[3,1310,1360,"Prayer + Word","spiritual","floor",[]],
+[3,1360,1380,"Wind down, bed at 11","buffer","buffer",[]],
+[4,280,300,"Wake, water, settle","health","floor",[]],
+[4,300,360,"Leaders Prayer","ministry","anchor",["spiritual"]],
+[4,360,420,"Empowerment Hour","spiritual","floor",[]],
+[4,420,450,"Prepare + listen to a message","dev","floor",["spiritual"]],
+[4,450,540,"FREE DAY: study block","academic","floor",[]],
+[4,540,600,"AI intensive","skills","floor",[]],
+[4,600,690,"Study: Abstract Algebra","academic","floor",[]],
+[4,690,750,"Assignment work","academic","floor",[]],
+[4,750,810,"Lunch + rest, message or stillness","health","floor",["spiritual"]],
+[4,810,840,"Growth Plan reading","spiritual","floor",[]],
+[4,840,960,"Study / assignment","academic","floor",[]],
+[4,960,1080,"Prayer with a partner","ministry","anchor",["spiritual"]],
+[4,1080,1140,"Travel home + dinner","buffer","buffer",["spiritual"]],
+[4,1140,1200,"Reading: book challenge (full hour)","dev","floor",[]],
+[4,1200,1260,"Content: writing","social","floor",[]],
+[4,1260,1320,"Prayer + Word","spiritual","floor",[]],
+[4,1320,1380,"Wind down, bed at 11","buffer","buffer",[]],
+[5,280,300,"Wake, water, settle","health","floor",[]],
+[5,300,360,"Leaders Prayer","ministry","anchor",["spiritual"]],
+[5,360,420,"Prophetic Hour","spiritual","floor",[]],
+[5,420,450,"Prepare + listen to a message","dev","floor",["spiritual"]],
+[5,450,510,"Travel to campus","buffer","buffer",["spiritual"]],
+[5,510,570,"Message, study or stillness (your pick)","spiritual","floor",[]],
+[5,570,600,"Unscheduled pocket","buffer","buffer",[]],
+[5,600,720,"MTH 301 - Metric Space Topology","class","floor",[]],
+[5,720,750,"Post-class recap","academic","floor",[]],
+[5,750,810,"Lunch + rest, message or stillness","health","floor",["spiritual"]],
+[5,810,870,"Skills: AI intensive (30) + Tally (30)","skills","floor",[]],
+[5,870,930,"Leader check-ins + growth plans","ministry","floor",[]],
+[5,930,990,"Content micro-slot","social","floor",[]],
+[5,990,1050,"Travel home","buffer","buffer",["spiritual"]],
+[5,1050,1095,"Reading Challenge (30 min)","dev","floor",[]],
+[5,1095,1155,"Rest (planned)","health","floor",[]],
+[5,1155,1200,"Dinner + unwind, message on","buffer","buffer",["spiritual"]],
+[5,1200,1260,"Financial Growth: repair outreach","skills","floor",[]],
+[5,1260,1320,"Prayer + Word","spiritual","floor",[]],
+[5,1320,1380,"Family / friends calls","social","floor",[]],
+[6,280,300,"Wake, water, settle","health","floor",[]],
+[6,300,420,"Prayer window (wide)","spiritual","floor",[]],
+[6,420,465,"Breakfast + check messages once","buffer","buffer",[]],
+[6,465,585,"Academic run-through","academic","floor",[]],
+[6,585,630,"JOG with a message","health","floor",["spiritual"]],
+[6,630,750,"Tally build & test (with Ldr. Fikayo)","skills","floor",[]],
+[6,750,780,"Video edit sprint","social","floor",[]],
+[6,780,810,"Lunch + messages (second window)","health","floor",["spiritual"]],
+[6,810,840,"AI intensive (30 min)","skills","floor",[]],
+[6,840,1020,"Ministry prep for tonight","ministry","floor",[]],
+[6,1020,1065,"Reading Challenge (45 min)","dev","floor",[]],
+[6,1065,1110,"Rest before CBS","health","floor",[]],
+[6,1110,1170,"Dinner + travel","buffer","buffer",[]],
+[6,1170,1200,"Settle, final prep, prayer","ministry","floor",["spiritual"]],
+[6,1200,1290,"ONLINE CBS","ministry","anchor",[]],
+[6,1290,1350,"Wind down + follow-ups","social","floor",[]],
+[6,1350,1380,"Bed at 11","buffer","buffer",[]],
+[0,280,300,"Wake, water, settle","health","floor",[]],
+[0,300,420,"Prayer window (wide)","spiritual","floor",[]],
+[0,420,540,"Message & Meditation","spiritual","anchor",[]],
+[0,540,580,"Breakfast","buffer","buffer",[]],
+[0,580,660,"Catch-up: teaching / audio","spiritual","floor",[]],
+[0,660,720,"WEEKLY REVIEW","dev","floor",[]],
+[0,720,780,"Reading Challenge (60 min)","dev","floor",[]],
+[0,780,840,"Lunch + proper rest","health","floor",["spiritual"]],
+[0,840,900,"Leadership: Maxwell law + growth-plan review","ministry","floor",[]],
+[0,900,960,"Follow-ups before the session","ministry","floor",[]],
+[0,960,1050,"WORD EXPERIENCE","ministry","anchor",[]],
+[0,1050,1095,"Follow up on the session + dinner","ministry","floor",[]],
+[0,1095,1185,"Rest / extra sleep","health","floor",[]],
+[0,1185,1200,"Settle for class","buffer","buffer",[]],
+[0,1200,1290,"AI TRAINING CLASS","skills","anchor",[]],
+[0,1290,1320,"Content: writing","social","floor",[]],
+[0,1320,1380,"Reset: next week's top 3","dev","floor",[]]
+];
+
+function seedMain2027(){
+ return MAIN2027_RAW.map(function(r){
+  return {id:uid(),day:r[0],start:r[1],end:r[2],title:r[3],cat:r[4],tag:r[5],
+   also:(r[6]||[]).slice(),status:"Planned",prop:false,notes:[]};
+ });
+}
+function installMain2027(){
+ const S=loadSeasons();
+ if(S["main-2027"])return false;
+ S["main-2027"]={blocks:seedMain2027(),savedAt:Date.now(),built:"2027 plan"};
+ saveSeasons(S);
+ return true;
 }
 function renderSeasons(){
  const S=loadSeasons(),names=Object.keys(S);
@@ -3713,6 +3868,11 @@ document.addEventListener("click",e=>{
 if($("bseasons"))$("bseasons").onclick=openSeasons;
 if($("seasonClose"))$("seasonClose").onclick=()=>$("seasonsDialog").close();
 if($("seasonReset"))$("seasonReset").onclick=resetBreak;
+if($("seasonBuy"))$("seasonBuy").onclick=function(){
+ if(!confirm("Rebuild main-2027 from the 2027 plan?\n\nThis replaces that season only. Main and Break are untouched."))return;
+ const S=loadSeasons();S["main-2027"]={blocks:seedMain2027(),savedAt:Date.now()};saveSeasons(S);
+ if(activeSeason()==="main-2027"){restoreSeason("main-2027")}else{renderSeasons();toast("main-2027 rebuilt \u2014 "+S["main-2027"].blocks.length+" blocks",4000)}
+};
 if($("seasonSaveNew"))$("seasonSaveNew").onclick=()=>{
  const msg=saveCurrentAsSeason($("seasonName").value.trim());
  if(msg){ $("seasonsError").textContent=""; $("seasonName").value=""; toast(msg,4000); }
